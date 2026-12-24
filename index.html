@@ -18,24 +18,163 @@
 </head>
 <body>
 
+    
+<body>
+
     <div class="container">
 
-        <h1>Counter</h1>
+        <!-- Home Screen -->
+        <section id="homeScreen" class="screen active">
 
-        <p>Running Total</p>
+            <h1>$ Bucked Up</h1>
 
-        <div id="total">0.00</div>
+            <button onclick="showScreen('expensesScreen')">
+                Expenses
+            </button>
 
-        <button id="addButton">+ 2.77</button>
+        </section>
 
-        <div class="controls">
-            <button id="undoButton">Undo</button>
-            <button id="resetButton">Reset</button>
-        </div>
+
+        <!-- Expenses Menu -->
+        <section id="expensesScreen" class="screen">
+
+            <h1>Expenses</h1>
+
+            <button onclick="showScreen('dailyScreen')">
+                Daily Expenses
+            </button>
+
+            <button onclick="showScreen('monthlyScreen')">
+                Monthly Expenses
+            </button>
+
+            <button onclick="showScreen('yearlyScreen')">
+                Yearly Expenses
+            </button>
+
+            <button onclick="showScreen('randomScreen')">
+                Random Expenses
+            </button>
+
+            <button class="backButton"
+                onclick="showScreen('homeScreen')">
+                Back
+            </button>
+
+        </section>
+
+
+        <!-- Daily Expenses -->
+<section id="dailyScreen" class="screen">
+
+    <h1>Daily Expenses</h1>
+
+    <div id="dailyExpenseList"></div>
+
+    <button class="addExpenseButton"
+        onclick="addDailyExpense()">
+        + Add Expense
+    </button>
+
+    <button class="backButton"
+        onclick="showScreen('expensesScreen')">
+        Back
+    </button>
+
+</section>
+
+<!-- Individual Expense Screen -->
+<section id="expenseScreen" class="screen">
+
+    <h1 id="expenseTitle"></h1>
+
+    <div class="expenseActions">
+
+        <button class="renameButton"
+            onclick="renameExpense()">
+            Rename
+        </button>
+
+        <button class="deleteButton"
+            onclick="deleteExpense()">
+            Delete
+        </button>
+
+    </div>
+
+    <div id="expenseContent"></div>
+
+    <button class="backButton"
+        onclick="showScreen('dailyScreen')">
+        Back
+    </button>
+
+</section>
+
+
+        <!-- Monthly Expenses -->
+        <section id="monthlyScreen" class="screen">
+
+            <h1>Monthly Expenses</h1>
+
+            <button class="backButton"
+                onclick="showScreen('expensesScreen')">
+                Back
+            </button>
+
+        </section>
+
+
+        <!-- Yearly Expenses -->
+        <section id="yearlyScreen" class="screen">
+
+            <h1>Yearly Expenses</h1>
+
+            <button class="backButton"
+                onclick="showScreen('expensesScreen')">
+                Back
+            </button>
+
+        </section>
+
+
+        <!-- Random Expenses -->
+        <section id="randomScreen" class="screen">
+
+            <h1>Random Expenses</h1>
+
+            <button class="backButton"
+                onclick="showScreen('expensesScreen')">
+                Back
+            </button>
+
+        </section>
+
+
+        <!-- Original Coffee Counter -->
+        <section id="coffeeScreen" class="screen">
+
+            <h1>Coffee Savings</h1>
+
+            <p>Running Total</p>
+
+            <div id="total">0.00</div>
+
+            <button id="addButton">+ 2.77</button>
+
+            <div class="controls">
+                <button id="undoButton">Undo</button>
+                <button id="resetButton">Reset</button>
+            </div>
+
+        </section>
 
     </div>
 
     <script src="script.js"></script>
+
+</body>
+
 
 </body>
 </html>

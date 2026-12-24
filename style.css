@@ -78,3 +78,72 @@ button:active {
     transform: scale(0.96);
     filter: brightness(0.85);
 }
+
+.screen {
+    display: none;
+}
+
+.screen.active {
+    display: block;
+}
+
+.screen > button {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    margin-bottom: 14px;
+    font-size: 20px;
+    background-color: #b91c1c;
+}
+
+.screen > .backButton {
+    background-color: #333333;
+    margin-top: 30px;
+}
+
+#homeScreen h1 {
+    color: #ff2222;
+    font-size: 36px;
+}
+
+.expenseButton {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    margin-bottom: 14px;
+    font-size: 20px;
+    background-color: #b91c1c;
+}
+
+.screen > .addExpenseButton {
+    background-color: transparent;
+    border: 2px solid #b91c1c;
+    color: #ff3333;
+}
+
+#expenseTitle {
+    margin-bottom: 16px;
+    overflow-wrap: anywhere;
+}
+
+.expenseActions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 30px;
+}
+
+.expenseActions button {
+    padding: 10px 18px;
+    font-size: 14px;
+    border-radius: 8px;
+    background-color: #292929;
+}
+
+.renameButton {
+    color: #cccccc;
+}
+
+.deleteButton {
+    color: #ff4444;
+}
