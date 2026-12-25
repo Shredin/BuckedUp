@@ -16,7 +16,6 @@
 
 <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
 </head>
-<body>
 
     
 <body>
@@ -24,15 +23,24 @@
     <div class="container">
 
         <!-- Home Screen -->
-        <section id="homeScreen" class="screen active">
+       <!-- Home Screen -->
+<section id="homeScreen" class="screen active">
 
-            <h1>$ Bucked Up</h1>
+    <h1>Bucked Up</h1>
 
-            <button onclick="showScreen('expensesScreen')">
-                Expenses
-            </button>
+    <div class="dateTimePanel">
 
-        </section>
+        <div id="currentDate"></div>
+
+        <div id="currentTime"></div>
+
+    </div>
+
+    <button onclick="showScreen('expensesScreen')">
+        Expenses
+    </button>
+
+</section>
 
 
         <!-- Expenses Menu -->
@@ -64,17 +72,22 @@
         </section>
 
 
-        <!-- Daily Expenses -->
+       <!-- Daily Expenses -->
 <section id="dailyScreen" class="screen">
 
     <h1>Daily Expenses</h1>
 
+    <div id="dailyExpenseCount">0/20</div>
+
     <div id="dailyExpenseList"></div>
 
-    <button class="addExpenseButton"
+    <button id="addDailyExpenseButton"
+        class="addExpenseButton"
         onclick="addDailyExpense()">
         + Add Expense
     </button>
+
+    <div id="dailyExpenseLimitMessage"></div>
 
     <button class="backButton"
         onclick="showScreen('expensesScreen')">
@@ -82,6 +95,7 @@
     </button>
 
 </section>
+
 
 <!-- Individual Expense Screen -->
 <section id="expenseScreen" class="screen">
@@ -102,7 +116,81 @@
 
     </div>
 
-    <div id="expenseContent"></div>
+    <div id="expenseContent">
+
+    <div class="pricePanel">
+
+        <p>Price per item</p>
+
+        <div id="expensePrice">Not set</div>
+
+    </div>
+
+    <button id="setPriceButton"
+        onclick="setExpensePrice()">
+        Set Price
+    </button>
+
+
+    <!-- Running Tallies -->
+    <div class="expenseTallies">
+
+        <div class="tallyPanel savedTally">
+
+            <p>$aved!</p>
+
+            <div id="savedTotal">$0.00</div>
+
+        </div>
+
+        <div class="tallyPanel buckedTally">
+
+            <p>Bucked Up</p>
+
+            <div id="buckedTotal">$0.00</div>
+
+        </div>
+
+        <div class="tallyPanel totalTally">
+
+    <p>Total</p>
+
+    <div id="netTotal">$0.00</div>
+
+</div>
+
+    </div>
+
+
+    <!-- Tracking Buttons -->
+    <button id="savedButton"
+        onclick="recordSaved()">
+
+        $aved!
+
+        <span id="savedButtonAmount"></span>
+
+    </button>
+
+    <button id="buckedButton"
+        onclick="recordBuckedUp()">
+
+        I Bucked Up
+
+        <span id="buckedButtonAmount"></span>
+
+    </button>
+
+    <button id="undoExpenseButton"
+    onclick="undoExpenseAction()">
+    &#8630; Undo Last Action
+</button>
+
+<div id="lastExpenseAction"></div>
+
+</div>
+
+    
 
     <button class="backButton"
         onclick="showScreen('dailyScreen')">
@@ -112,17 +200,82 @@
 </section>
 
 
-        <!-- Monthly Expenses -->
-        <section id="monthlyScreen" class="screen">
+       <!-- Monthly Expenses Screen -->
+<section id="monthlyScreen" class="screen">
 
-            <h1>Monthly Expenses</h1>
+    <h1>Monthly Expenses</h1>
 
-            <button class="backButton"
-                onclick="showScreen('expensesScreen')">
-                Back
-            </button>
+    <div class="monthlyTotalPanel">
 
-        </section>
+        <p>Total Monthly Cost</p>
+
+        <div id="monthlyTotal">$0.00</div>
+
+        <span>per month</span>
+
+    </div>
+
+    <div id="monthlyExpenseCount">0/20</div>
+
+    <div id="monthlyExpenseList"></div>
+
+    <button id="addMonthlyExpenseButton"
+        class="addExpenseButton"
+        onclick="addMonthlyExpense()">
+        + Add Monthly Expense
+    </button>
+
+    <div id="monthlyExpenseLimitMessage"></div>
+
+    <button class="backButton"
+        onclick="showScreen('expensesScreen')">
+        Back
+    </button>
+
+</section>
+
+<!-- Individual Monthly Expense Screen -->
+<section id="monthlyExpenseScreen" class="screen">
+
+    <h1 id="monthlyExpenseTitle"></h1>
+
+    <div class="expenseActions">
+
+        <button class="renameButton"
+            onclick="renameMonthlyExpense()">
+            Rename
+        </button>
+
+        <button class="deleteButton"
+            onclick="deleteMonthlyExpense()">
+            Delete
+        </button>
+
+    </div>
+
+    <div id="monthlyExpenseContent">
+
+        <div class="pricePanel">
+
+            <p>Monthly Cost</p>
+
+            <div id="monthlyExpensePrice">Not set</div>
+
+        </div>
+
+        <button id="setMonthlyPriceButton"
+            onclick="setMonthlyExpensePrice()">
+            Set Price
+        </button>
+
+    </div>
+
+    <button class="backButton"
+        onclick="showScreen('monthlyScreen')">
+        Back
+    </button>
+
+</section>
 
 
         <!-- Yearly Expenses -->
@@ -175,6 +328,4 @@
 
 </body>
 
-
-</body>
 </html>

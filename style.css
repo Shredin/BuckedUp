@@ -97,8 +97,14 @@ button:active {
 }
 
 .screen > .backButton {
-    background-color: #333333;
+    display: block;
+    width: 100%;
+    padding: 20px;
     margin-top: 30px;
+    margin-bottom: 14px;
+    font-size: 20px;
+    background-color: #333333;
+    border-radius: 12px;
 }
 
 #homeScreen h1 {
@@ -146,4 +152,297 @@ button:active {
 
 .deleteButton {
     color: #ff4444;
+}
+
+.pricePanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 10px;
+    margin-bottom: 14px;
+}
+
+.pricePanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 10px;
+}
+
+#expensePrice {
+    font-size: 42px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+#setPriceButton {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    background-color: #b91c1c;
+}
+
+#dailyScreen h1 {
+    margin-bottom: 8px;
+}
+
+#dailyExpenseCount {
+    font-size: 14px;
+    color: #aaaaaa;
+    margin-bottom: 24px;
+    font-variant-numeric: tabular-nums;
+}
+
+#dailyExpenseCount.limitReached {
+    color: #ff4444;
+}
+
+#addDailyExpenseButton:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+#dailyExpenseLimitMessage {
+    color: #ff4444;
+    font-size: 13px;
+}
+
+#dailyExpenseLimitMessage:empty {
+    display: none;
+}
+
+.expenseTallies {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+    margin-bottom: 20px;
+}
+
+.tallyPanel {
+    background-color: #1e1e1e;
+    border-radius: 12px;
+    padding: 18px 8px;
+}
+
+.tallyPanel p {
+    font-size: 14px;
+    font-weight: bold;
+    margin: 0 0 10px;
+    color: inherit;
+}
+
+.savedTally {
+    color: #22c55e;
+}
+
+.buckedTally {
+    color: #ff4444;
+}
+
+#savedTotal,
+#buckedTotal {
+    font-size: 26px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+#savedButton,
+#buckedButton {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    margin-bottom: 12px;
+    font-size: 24px;
+    border-radius: 12px;
+}
+
+#savedButton {
+    background-color: #15803d;
+}
+
+#buckedButton {
+    background-color: #b91c1c;
+}
+
+#savedButtonAmount,
+#buckedButtonAmount {
+    display: block;
+    font-size: 14px;
+    font-weight: normal;
+    margin-top: 5px;
+    opacity: 0.8;
+}
+
+#savedButton:disabled,
+#buckedButton:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+#undoExpenseButton {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    margin-top: 18px;
+    font-size: 14px;
+    background-color: #292929;
+    color: #cccccc;
+    border-radius: 8px;
+}
+
+#undoExpenseButton:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+#lastExpenseAction {
+    color: #888888;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.totalTally {
+    grid-column: 1 / -1;
+    padding: 22px 10px;
+}
+
+.totalTally p {
+    color: #aaaaaa;
+    font-size: 16px;
+}
+
+#netTotal {
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.positiveTotal {
+    color: #22c55e;
+}
+
+.negativeTotal {
+    color: #ff4444;
+}
+
+.neutralTotal {
+    color: #ffffff;
+}
+
+#homeScreen h1 {
+    margin-bottom: 16px;
+}
+
+.dateTimePanel {
+    margin-bottom: 32px;
+}
+
+#currentDate {
+    color: #aaaaaa;
+    font-size: 16px;
+    margin-bottom: 8px;
+}
+
+#currentTime {
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.monthlyTotalPanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 10px;
+    margin-bottom: 20px;
+}
+
+.monthlyTotalPanel p {
+    color: #aaaaaa;
+    font-size: 16px;
+    margin: 0 0 8px;
+}
+
+#monthlyTotal {
+    color: #ff4444;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.monthlyTotalPanel span {
+    display: block;
+    color: #888888;
+    font-size: 13px;
+    margin-top: 6px;
+}
+
+#monthlyExpenseCount {
+    color: #888888;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+#monthlyExpenseList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+#monthlyExpenseLimitMessage {
+    color: #ff4444;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.monthlyExpenseButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+}
+
+.monthlyExpenseName {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.monthlyExpensePrice {
+    color: #ff4444;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#monthlyExpenseCount.limitReached {
+    color: #ff4444;
+}
+
+#addMonthlyExpenseButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.monthlyExpensePrice {
+    color: #000000;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#setMonthlyPriceButton {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    font-size: 20px;
+    background-color: #b91c1c;
+    border-radius: 12px;
+    margin-bottom: 14px;
 }
