@@ -446,3 +446,1250 @@ button:active {
     border-radius: 12px;
     margin-bottom: 14px;
 }
+
+#dailyCurrentMonth {
+    color: #aaaaaa;
+    font-size: 16px;
+    margin-bottom: 20px;
+}
+
+#dailyCategoryCount {
+    color: #888888;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+#dailyCategoryList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.dailyCategoryButton {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+}
+
+.dailyCategoryName {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dailyCategoryAllowance {
+    color: #000000;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#dailyCategoryCount.limitReached {
+    color: #ff4444;
+}
+
+#dailyCategoryLimitMessage {
+    color: #ff4444;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+#addDailyCategoryButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Daily Category - Monthly Allowance */
+
+.dailyAllowancePanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 20px 14px;
+    margin-bottom: 24px;
+}
+
+.dailyAllowancePanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 8px;
+}
+
+#dailyMonthlyAllowance {
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: bold;
+    margin-bottom: 18px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Budget Progress Bar */
+
+.dailyBudgetProgress {
+    width: 100%;
+    height: 10px;
+    background-color: #444444;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 18px;
+}
+
+#dailyBudgetProgressFill {
+    width: 0%;
+    height: 100%;
+    background-color: #22c55e;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
+
+
+/* Monthly Budget Tallies */
+
+.dailyBudgetTallies {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+#dailyMonthlySpent {
+    color: #ff4444;
+    font-size: 24px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+#dailyMonthlyRemaining {
+    color: #4ade80;
+    font-size: 24px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+#setDailyAllowanceButton {
+    width: 100%;
+    padding: 12px;
+    background-color: #333333;
+    font-size: 15px;
+    border-radius: 10px;
+}
+
+
+/* Purchase Options */
+
+.dailySectionHeading {
+    color: #ffffff;
+    font-size: 18px;
+    margin: 20px 0 14px;
+}
+
+#dailyPurchaseOptionList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+
+/* Today's Spending */
+
+.dailyTodayPanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 20px 14px;
+    margin-top: 20px;
+}
+
+.dailyTodayPanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 8px;
+}
+
+#dailyTodaySpent {
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+#dailyTodayPurchaseCount {
+    color: #888888;
+    font-size: 13px;
+    margin: 8px 0 16px;
+}
+
+#undoDailyPurchaseButton {
+    width: 100%;
+    padding: 12px;
+    background-color: #333333;
+    font-size: 15px;
+    border-radius: 10px;
+}
+
+#undoDailyPurchaseButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Purchase Option Counter */
+
+#purchaseOptionCount {
+    color: #888888;
+    font-size: 13px;
+    margin-bottom: 12px;
+}
+
+#purchaseOptionCount.limitReached {
+    color: #ff4444;
+}
+
+
+/* Purchase Option Row */
+
+.purchaseOptionRow {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+
+
+/* Purchase Button */
+
+.purchaseOptionButton {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 12px;
+    background-color: #b91c1c;
+    border-radius: 12px;
+    color: #ffffff;
+    font-size: 16px;
+    text-align: left;
+}
+
+.purchaseOptionName {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.purchaseOptionPrice {
+    color: #000000;
+    font-size: 16px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* Settings Button */
+
+.purchaseOptionSettings {
+    flex: 0 0 48px;
+    width: 48px;
+    padding: 0;
+    background-color: #333333;
+    color: #ffffff;
+    font-size: 22px;
+    border-radius: 12px;
+}
+
+
+/* Disabled Add Button */
+
+#addPurchaseOptionButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Monthly Allowance Requirement */
+
+#dailyAllowanceRequiredMessage {
+    color: #fbbf24;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 14px;
+}
+
+
+/* Locked Purchase Options */
+
+.purchaseOptionButton:disabled {
+    background-color: #292929;
+    color: #666666;
+    cursor: not-allowed;
+}
+
+.purchaseOptionButton:disabled .purchaseOptionPrice {
+    color: #666666;
+}
+
+/* Monthly Budget Status */
+
+#dailyMonthlyRemaining.budgetRemaining {
+    color: #4ade80;
+}
+
+#dailyMonthlyRemaining.budgetReached {
+    color: #fbbf24;
+}
+
+#dailyMonthlyRemaining.budgetExceeded {
+    color: #ff4444;
+}
+
+#dailyMonthlyRemaining.budgetUnset {
+    color: #888888;
+}
+
+
+/* Budget Progress Colours */
+
+#dailyBudgetProgressFill.budgetProgressGreen {
+    background-color: #22c55e;
+}
+
+#dailyBudgetProgressFill.budgetProgressYellow {
+    background-color: #fbbf24;
+}
+
+#dailyBudgetProgressFill.budgetProgressRed {
+    background-color: #ef4444;
+}
+
+/* Daily Category Menu Layout */
+
+.dailyCategoryButton {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.dailyCategoryInfoRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+
+/* Daily Category Menu Progress */
+
+.dailyCategoryProgress {
+    width: 100%;
+    height: 6px;
+    background-color: rgba(0, 0, 0, 0.35);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.dailyCategoryProgressFill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
+
+/* No-Spend Day Section */
+
+#dailyNoSpendSection {
+    margin-top: 20px;
+    margin-bottom: 20px;
+}
+
+#dailyNoSpendSection[hidden] {
+    display: none;
+}
+
+
+/* No-Spend Button */
+
+#dailyNoSpendButton {
+    width: 100%;
+    padding: 16px 12px;
+    background-color: #15803d;
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    border-radius: 12px;
+}
+
+
+/* No-Spend Button Disabled */
+
+#dailyNoSpendButton:disabled {
+    background-color: #292929;
+    color: #666666;
+    cursor: not-allowed;
+}
+
+
+/* Active No-Spend Day */
+
+#dailyNoSpendButton.noSpendActive {
+    background-color: #333333;
+    color: #ffffff;
+    border: 1px solid #22c55e;
+}
+
+
+/* No-Spend Messages */
+
+#dailyNoSpendMessage {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+#dailyNoSpendMessage.noSpendSuccess,
+#dailyTodayPurchaseCount.noSpendSuccess {
+    color: #4ade80;
+}
+
+/* Purchase Option Management Screen */
+
+#purchaseOptionTitle {
+    overflow-wrap: anywhere;
+}
+
+#purchaseOptionCategoryName {
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Purchase Price Panel */
+
+.purchaseManagementPricePanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 14px;
+    margin-bottom: 24px;
+}
+
+.purchaseManagementPricePanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 10px;
+}
+
+#managedPurchasePrice {
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+
+/* Delete Purchase Option */
+
+#purchaseOptionScreen > #deletePurchaseOptionButton {
+    background-color: transparent;
+    color: #ff4444;
+    border: 1px solid #b91c1c;
+    margin-top: 16px;
+    font-size: 16px;
+}
+
+
+/* Historical Purchase Note */
+
+.purchaseManagementNote {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+    margin: 4px 10px 20px;
+}
+
+/* Global Calendar Button */
+
+#globalCalendarButton {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+
+    width: 36px;
+    height: 36px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    background-color: #292929;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 10px;
+
+    z-index: 1000;
+}
+
+
+/* Calendar Close Icon */
+
+#globalCalendarButton.calendarOpen svg {
+    display: none;
+}
+
+#globalCalendarButton.calendarOpen::before {
+    content: "\00D7";
+    font-size: 28px;
+    font-weight: normal;
+    line-height: 1;
+}
+
+
+/* Calendar Screen */
+
+#calendarScreen h1 {
+    margin-bottom: 24px;
+}
+
+#calendarContent {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 14px;
+    margin-bottom: 20px;
+}
+
+/* Calendar Month Navigation */
+
+.calendarMonthNavigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 24px;
+}
+
+#calendarMonthTitle {
+    flex: 1;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.calendarNavigationButton {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background-color: #333333;
+    border: none;
+    border-radius: 10px;
+    font-size: 16px;
+}
+
+
+/* Calendar Grid */
+
+.calendarWeekdays,
+#calendarGrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 5px;
+}
+
+.calendarWeekdays {
+    margin-bottom: 10px;
+}
+
+.calendarWeekdays span {
+    font-size: 11px;
+    color: #aaaaaa;
+}
+
+.calendarDay,
+.calendarEmptyCell {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+}
+
+.calendarDay {
+    padding: 0;
+    font-size: 14px;
+    border: none;
+    border-radius: 8px;
+    color: #ffffff;
+}
+
+
+/* Calendar Status Colours */
+
+.calendarNoSpend {
+    background-color: #9a741e;
+    color: #ffffff;
+}
+
+.calendarSpending {
+    background-color: #15803d;
+    color: #ffffff;
+}
+
+.calendarPartial {
+    background-color: #facc15;
+    color: #121212;
+}
+
+.calendarWarning {
+    background-color: #b91c1c;
+    color: #ffffff;
+}
+
+.calendarUnrecorded {
+    background-color: #333333;
+    color: #ffffff;
+}
+
+
+/* Calendar Date Indicators */
+
+.calendarToday {
+    box-shadow: inset 0 0 0 2px #ffffff;
+}
+
+.calendarSelected {
+    outline: 2px solid #aaaaaa;
+    outline-offset: 2px;
+}
+
+.calendarFuture {
+    opacity: 0.4;
+}
+
+
+/* Calendar Legend */
+
+.calendarLegend {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 24px;
+    text-align: left;
+}
+
+.calendarLegend > div {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    color: #aaaaaa;
+}
+
+.calendarLegendColour {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+}
+
+
+/* Return to Today Button */
+
+#calendarScreen > #calendarTodayButton {
+    background-color: #333333;
+    padding: 12px;
+    font-size: 14px;
+    border-radius: 10px;
+}
+
+
+/* Selected Day Details */
+
+#calendarDayDetails {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 20px 14px;
+    margin-top: 20px;
+    color: #aaaaaa;
+    font-size: 14px;
+}
+
+/* Calendar Date Layout */
+
+.calendarDay {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    min-width: 0;
+}
+
+.calendarDayNumber {
+    font-size: 14px;
+    line-height: 1;
+}
+
+
+/* Gold Day Crown */
+
+.calendarDayCrown {
+    font-size: 11px;
+    line-height: 1;
+    margin-bottom: 2px;
+}
+
+.calendarDay.calendarNoSpend .calendarDayNumber {
+    font-size: 12px;
+}
+
+
+/* Calendar Legend Symbols */
+
+.calendarLegendColour {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    font-size: 10px;
+    line-height: 1;
+    border-radius: 4px;
+}
+
+/* ========================================
+   CALENDAR DAY DETAILS
+======================================== */
+
+.calendarDetailsDate {
+    color: #aaaaaa;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.calendarDetailsHeading {
+    color: #ffffff;
+    font-size: 21px;
+    margin: 0 0 16px;
+}
+
+.calendarDetailsCrown {
+    font-size: 36px;
+    line-height: 1.2;
+    margin-bottom: 8px;
+}
+
+.calendarDetailsTotal {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+}
+
+.calendarDetailsTotalLabel {
+    color: #aaaaaa;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.calendarDetailsMessage {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 16px 0;
+}
+
+
+/* Category Breakdown */
+
+.calendarDetailsCategory {
+    text-align: left;
+    border-top: 1px solid #333333;
+    padding-top: 16px;
+    margin-top: 16px;
+}
+
+.calendarDetailsCategoryHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.calendarDetailsCategoryName {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.calendarDetailsCategoryTotal {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.calendarDetailsCategoryStatus {
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+
+/* Individual Purchases */
+
+.calendarDetailsPurchase {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    padding-left: 8px;
+}
+
+.calendarDetailsPurchaseName {
+    color: #aaaaaa;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.calendarDetailsPurchasePrice {
+    color: #dddddd;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+
+/* Budget Messages */
+
+.calendarDetailsBudgetMessage {
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1.5;
+    margin-top: 12px;
+}
+
+.calendarDetailsBudgetSummary {
+    color: #aaaaaa;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+
+/* Status Text Colours */
+
+.calendarGoldText {
+    color: #d4af37;
+}
+
+.calendarGreenText {
+    color: #4ade80;
+}
+
+.calendarYellowText {
+    color: #facc15;
+}
+
+.calendarRedText {
+    color: #f87171;
+}
+
+.calendarMutedText {
+    color: #888888;
+    font-size: 12px;
+    font-weight: normal;
+}
+
+/* ========================================
+   CALENDAR MONTHLY SUMMARY
+======================================== */
+
+#calendarMonthlySummaryButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background-color: #333333;
+    border: none;
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+#calendarMonthlySummaryArrow {
+    position: absolute;
+    right: 14px;
+    font-size: 11px;
+}
+
+#calendarMonthlySummary {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 14px;
+    margin-bottom: 20px;
+}
+
+#calendarMonthlySummary[hidden] {
+    display: none;
+}
+
+.calendarSummaryHeading {
+    color: #ffffff;
+    font-size: 19px;
+    margin: 0 0 24px;
+}
+
+.calendarSummaryLabel {
+    color: #aaaaaa;
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.calendarSummaryAllowance {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+}
+
+.calendarSummaryTallies {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 24px;
+    margin-bottom: 20px;
+}
+
+.calendarSummaryTallies > div {
+    min-width: 0;
+}
+
+.calendarSummaryTallyValue {
+    font-size: 21px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+
+/* Budget Progress Bars */
+
+.calendarSummaryProgress {
+    width: 100%;
+    height: 9px;
+    background-color: #333333;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-top: 12px;
+}
+
+.calendarSummaryProgressFill {
+    height: 100%;
+    border-radius: 20px;
+    transition: width 0.2s ease;
+}
+
+.calendarSummaryPercentage {
+    color: #aaaaaa;
+    font-size: 11px;
+    margin-top: 7px;
+}
+
+
+/* Individual Category Summaries */
+
+.calendarSummaryCategoryFooter {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+    font-size: 11px;
+}
+
+.calendarSummaryCategoryFooter
+.calendarSummaryPercentage {
+    margin-top: 0;
+}
+
+/* ========================================
+   ALLOWANCE MANAGEMENT SCREEN
+======================================== */
+
+#allowanceScreen h1 {
+    margin-bottom: 8px;
+}
+
+#allowanceCategoryName {
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Allowance Panels */
+
+.allowanceManagementPanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 14px;
+    margin-bottom: 20px;
+}
+
+.allowanceManagementPanel[hidden] {
+    display: none;
+}
+
+.allowanceManagementPanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 16px;
+}
+
+
+/* Allowance Input */
+
+.allowanceInputWrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.allowanceInputWrapper span {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+}
+
+#regularAllowanceInput {
+    width: 180px;
+    max-width: 80%;
+    min-width: 0;
+    padding: 14px 10px;
+
+    background-color: #292929;
+    color: #ffffff;
+
+    border: 2px solid #444444;
+    border-radius: 12px;
+
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    outline: none;
+    box-sizing: border-box;
+}
+
+#regularAllowanceInput:focus {
+    border-color: #b91c1c;
+}
+
+#regularAllowanceInput::placeholder {
+    color: #666666;
+}
+
+
+/* Allowance Description */
+
+.allowanceDescription {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+
+/* Validation Message */
+
+#allowanceValidationMessage {
+    color: #ff4444;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+#allowanceValidationMessage:empty {
+    display: none;
+}
+
+
+/* Save Allowance Button */
+
+#allowanceScreen > #saveAllowanceButton {
+    background-color: #b91c1c;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+}
+
+#saveAllowanceButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Invalid Allowance Input */
+
+#regularAllowanceInput.allowanceInputInvalid {
+    border-color: #ef4444;
+    background-color: #301c1c;
+}
+
+/* ========================================
+   ALLOWANCE PRORATION
+======================================== */
+
+.allowanceManagementPanel h2 {
+    color: #ffffff;
+    font-size: 18px;
+    margin: 0 0 16px;
+}
+
+#allowanceDaysRemaining {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+
+/* Allowance Choices */
+
+.allowanceChoice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 0;
+    border-top: 1px solid #333333;
+    text-align: left;
+    cursor: pointer;
+}
+
+.allowanceChoice:first-of-type {
+    margin-top: 18px;
+}
+
+.allowanceChoice input[type="radio"] {
+    accent-color: #b91c1c;
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    flex-shrink: 0;
+}
+
+.allowanceChoiceContent {
+    flex: 1;
+    min-width: 0;
+}
+
+.allowanceChoiceHeader {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.allowanceChoiceDescription {
+    color: #888888;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 6px;
+}
+
+#proratedAllowanceAmount {
+    color: #4ade80;
+}
+
+
+/* Custom Allowance Input */
+
+#customAllowanceWrapper {
+    margin-top: 12px;
+    margin-bottom: 0;
+}
+
+#customAllowanceWrapper[hidden] {
+    display: none;
+}
+
+#customAllowanceInput {
+    width: 180px;
+    max-width: 80%;
+    min-width: 0;
+    padding: 14px 10px;
+    background-color: #292929;
+    color: #ffffff;
+    border: 2px solid #444444;
+    border-radius: 12px;
+    font-family: inherit;
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    outline: none;
+    box-sizing: border-box;
+}
+
+#customAllowanceInput:focus {
+    border-color: #b91c1c;
+}
+
+#customAllowanceInput.allowanceInputInvalid {
+    border-color: #ef4444;
+    background-color: #301c1c;
+}
+
+
+/* Allowance Preview */
+
+.allowancePreviewRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-top: 1px solid #333333;
+    font-size: 14px;
+    text-align: left;
+}
+
+#allowancePreviewCurrentAmount,
+#allowancePreviewNextAmount {
+    color: #4ade80;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+/* ========================================
+   REGULAR ALLOWANCE INFORMATION
+======================================== */
+
+#dailyRegularAllowanceInfo {
+    margin-top: -8px;
+    margin-bottom: 18px;
+}
+
+#dailyRegularAllowanceInfo[hidden] {
+    display: none;
+}
+
+#dailyRegularAllowanceAmount {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#dailyRegularAllowanceEffectiveDate {
+    color: #888888;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 4px;
+}
