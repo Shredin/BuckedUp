@@ -401,11 +401,29 @@ button:active {
 
 .monthlyExpenseButton {
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    text-align: left;
+}
+
+.monthlyExpenseMainRow {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
     width: 100%;
+}
+
+.monthlyExpenseScheduledInfo {
+    color: #dddddd;
+    font-size: 12px;
+    font-weight: normal;
+    line-height: 1.4;
     text-align: left;
+    overflow-wrap: anywhere;
 }
 
 .monthlyExpenseName {
@@ -1693,3 +1711,413 @@ button:active {
     line-height: 1.5;
     margin-top: 4px;
 }
+
+/* ========================================
+   MONTHLY PRICE MANAGEMENT SCREEN
+======================================== */
+
+#monthlyPriceScreen h1 {
+    margin-bottom: 8px;
+}
+
+#monthlyPriceExpenseName {
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Monthly Price Input */
+
+#regularMonthlyPriceInput {
+    width: 180px;
+    max-width: 80%;
+    min-width: 0;
+    padding: 14px 10px;
+
+    background-color: #292929;
+    color: #ffffff;
+
+    border: 2px solid #444444;
+    border-radius: 12px;
+
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    outline: none;
+    box-sizing: border-box;
+}
+
+#regularMonthlyPriceInput:focus {
+    border-color: #b91c1c;
+}
+
+#regularMonthlyPriceInput::placeholder {
+    color: #666666;
+}
+
+
+/* Invalid Price Input */
+
+#regularMonthlyPriceInput.allowanceInputInvalid {
+    border-color: #ef4444;
+    background-color: #301c1c;
+}
+
+
+/* Validation Message */
+
+#monthlyPriceValidationMessage {
+    color: #ff4444;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+#monthlyPriceValidationMessage:empty {
+    display: none;
+}
+
+
+/* Monthly Expense Preview */
+
+#monthlyPricePreviewCurrentAmount,
+#monthlyPricePreviewNextAmount {
+    color: #4ade80;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* Save Monthly Price Button */
+
+#monthlyPriceScreen > #saveMonthlyPriceButton {
+    background-color: #b91c1c;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+}
+
+#saveMonthlyPriceButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   MONTHLY EXPENSE DELETION SCREEN
+======================================== */
+
+#monthlyDeleteScreen h1 {
+    margin-bottom: 8px;
+}
+
+#monthlyDeleteExpenseName {
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Current Monthly Cost */
+
+#monthlyDeleteCurrentCost {
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+#monthlyDeleteRegularCost {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+#monthlyDeleteRegularCost:empty {
+    display: none;
+}
+
+
+/* Deletion Preview */
+
+#monthlyDeletePreviewCurrentAmount,
+#monthlyDeletePreviewNextAmount {
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#monthlyDeletePreviewNextAmount {
+    color: #4ade80;
+}
+
+
+/* Historical Records Notice */
+
+#monthlyDeleteNotice {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 4px 10px 24px;
+}
+
+
+/* Confirm Deletion Button */
+
+#monthlyDeleteScreen > #confirmMonthlyDeleteButton {
+    background-color: #b91c1c;
+    color: #ffffff;
+    border: none;
+    border-radius: 12px;
+}
+
+#confirmMonthlyDeleteButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   MONTHLY EXPENSE REGULAR COST DISPLAY
+======================================== */
+
+#monthlyRegularPriceInfo {
+    margin-top: 16px;
+}
+
+#monthlyRegularPriceInfo[hidden] {
+    display: none;
+}
+
+#monthlyRegularPriceAmount {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#monthlyRegularPriceEffectiveDate {
+    color: #888888;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 4px;
+}
+
+/* ========================================
+   CURRENT AND REGULAR MONTHLY TOTALS
+======================================== */
+
+#monthlyTotalFrequency[hidden] {
+    display: none;
+}
+
+#monthlyRegularTotalInfo {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #333333;
+}
+
+#monthlyRegularTotalInfo[hidden] {
+    display: none;
+}
+
+#monthlyRegularTotalLabel {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#monthlyRegularTotalAmount {
+    color: #ffffff;
+    font-size: 26px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+
+#monthlyRegularTotalEffectiveDate {
+    color: #888888;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 6px;
+}
+
+/* ========================================
+   RETAINED DELETED MONTHLY EXPENSE COSTS
+======================================== */
+
+#monthlyDeletedCostInfo {
+    color: #888888;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+#monthlyDeletedCostInfo[hidden] {
+    display: none;
+}
+
+/* ========================================
+   CALENDAR MONTHLY SSB SUMMARY
+======================================== */
+
+.calendarSSBSection {
+    margin-top: 20px;
+    padding: 16px;
+    background: #262626;
+    border-radius: 12px;
+    text-align: left;
+}
+
+
+/* Expandable header */
+
+.calendarSSBHeader {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    margin: 0;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.calendarSSBHeader:hover,
+.calendarSSBHeader:active {
+    background: transparent;
+}
+
+.calendarSSBHeadingRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.calendarSSBHeading {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.calendarSSBArrow {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: #aaaaaa;
+}
+
+
+/* SSB total and expense count */
+
+.calendarSSBTotal {
+    margin-top: 12px;
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.calendarSSBCount {
+    margin-top: 6px;
+    color: #999999;
+    font-size: 12px;
+    font-weight: normal;
+    line-height: 1.5;
+}
+
+
+/* Expandable expense breakdown */
+
+.calendarSSBBreakdown {
+    margin-top: 16px;
+    padding-top: 6px;
+    border-top: 1px solid #383838;
+}
+
+.calendarSSBBreakdown[hidden] {
+    display: none;
+}
+
+
+/* Individual expense rows */
+
+.calendarSSBExpenseRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+}
+
+.calendarSSBExpenseNameContainer {
+    flex: 1;
+    min-width: 0;
+}
+
+.calendarSSBExpenseName {
+    color: #dddddd;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.calendarSSBExpensePrice {
+    flex-shrink: 0;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+
+/* Deleted expense indicator */
+
+.calendarSSBDeletedLabel {
+    margin-top: 3px;
+    color: #888888;
+    font-size: 11px;
+}
+
+
+/* Breakdown total */
+
+.calendarSSBBreakdownTotal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid #383838;
+}
+
+.calendarSSBBreakdownTotalLabel {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.calendarSSBBreakdownTotalAmount {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+

@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bucked Up</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -576,13 +576,36 @@
 
     <div class="monthlyTotalPanel">
 
-        <p>Total Monthly Cost</p>
+    <p id="monthlyTotalLabel">Total Monthly Cost</p>
 
-        <div id="monthlyTotal">$0.00</div>
+    <div id="monthlyTotal">$0.00</div>
 
-        <span>per month</span>
+    <span id="monthlyTotalFrequency">per month</span>
+
+    <div id="monthlyDeletedCostInfo" hidden></div>
+
+
+    <!-- Regular Monthly Total -->
+
+    <div id="monthlyRegularTotalInfo" hidden>
+
+        <div id="monthlyRegularTotalLabel">
+
+            Regular monthly total
+
+        </div>
+
+        <div id="monthlyRegularTotalAmount">
+
+            $0.00
+
+        </div>
+
+        <div id="monthlyRegularTotalEffectiveDate"></div>
 
     </div>
+
+</div>
 
     <div id="monthlyExpenseCount">0/20</div>
 
@@ -616,7 +639,7 @@
         </button>
 
         <button class="deleteButton"
-            onclick="deleteMonthlyExpense()">
+            onclick="openMonthlyDeleteScreen()">
             Delete
         </button>
 
@@ -626,14 +649,22 @@
 
         <div class="pricePanel">
 
-            <p>Monthly Cost</p>
+    <p id="monthlyExpensePriceLabel">Monthly Cost</p>
 
-            <div id="monthlyExpensePrice">Not set</div>
+    <div id="monthlyExpensePrice">Not set</div>
 
-        </div>
+    <div id="monthlyRegularPriceInfo" hidden>
+
+        <div id="monthlyRegularPriceAmount"></div>
+
+        <div id="monthlyRegularPriceEffectiveDate"></div>
+
+    </div>
+
+</div>
 
         <button id="setMonthlyPriceButton"
-            onclick="setMonthlyExpensePrice()">
+            onclick="openMonthlyPriceScreen()">
             Set Price
         </button>
 
@@ -643,6 +674,363 @@
         onclick="showScreen('monthlyScreen')">
         Back
     </button>
+
+</section>
+
+<!-- Monthly Price Management Screen -->
+
+<section id="monthlyPriceScreen" class="screen">
+
+    <h1 id="monthlyPriceScreenTitle">Set Price</h1>
+
+    <div id="monthlyPriceExpenseName"></div>
+
+
+    <!-- Regular Monthly Cost -->
+
+    <div class="allowanceManagementPanel">
+
+        <p>Regular Monthly Cost</p>
+
+        <div class="allowanceInputWrapper">
+
+            <span>$</span>
+
+          <input
+    id="regularMonthlyPriceInput"
+    type="text"
+    inputmode="decimal"
+    placeholder="0.00"
+    autocomplete="off"
+    oninput="updateMonthlyPriceForm()"
+    onblur="formatMonthlyPriceInput()"
+>
+
+        </div>
+
+        <div class="allowanceDescription">
+
+            The recurring cost of this expense
+            each month.
+
+        </div>
+
+    </div>
+
+
+    <!-- Monthly Price Scheduling -->
+
+    <div
+        id="monthlyPriceSchedulePanel"
+        class="allowanceManagementPanel"
+        hidden
+    >
+
+        <h2 id="monthlyPriceScheduleTitle">
+
+            Apply Monthly Expense
+
+        </h2>
+
+        <div
+            id="monthlyPriceScheduleDescription"
+            class="allowanceDescription"
+        ></div>
+
+
+        <!-- Current Month -->
+
+        <label class="allowanceChoice">
+
+            <input
+                type="radio"
+                name="monthlyPriceScheduleChoice"
+                value="current"
+                checked
+                onchange="updateMonthlyPriceForm()"
+            >
+
+            <div class="allowanceChoiceContent">
+
+                <div class="allowanceChoiceHeader">
+
+                    <span id="monthlyPriceCurrentTitle">
+
+                        Include This Month
+
+                    </span>
+
+                </div>
+
+                <div
+                    id="monthlyPriceCurrentDescription"
+                    class="allowanceChoiceDescription"
+                ></div>
+
+            </div>
+
+        </label>
+
+
+        <!-- Next Month -->
+
+        <label class="allowanceChoice">
+
+            <input
+                type="radio"
+                name="monthlyPriceScheduleChoice"
+                value="nextMonth"
+                onchange="updateMonthlyPriceForm()"
+            >
+
+            <div class="allowanceChoiceContent">
+
+                <div class="allowanceChoiceHeader">
+
+                    <span>Starting Next Month</span>
+
+                </div>
+
+                <div
+                    id="monthlyPriceNextDescription"
+                    class="allowanceChoiceDescription"
+                ></div>
+
+            </div>
+
+        </label>
+
+    </div>
+
+
+    <!-- Monthly Expense Preview -->
+
+    <div
+        id="monthlyPricePreviewPanel"
+        class="allowanceManagementPanel"
+        hidden
+    >
+
+        <h2>Expense Preview</h2>
+
+        <div class="allowancePreviewRow">
+
+            <span id="monthlyPricePreviewCurrentMonth"></span>
+
+            <span id="monthlyPricePreviewCurrentAmount"></span>
+
+        </div>
+
+        <div class="allowancePreviewRow">
+
+            <span id="monthlyPricePreviewNextMonth"></span>
+
+            <span id="monthlyPricePreviewNextAmount"></span>
+
+        </div>
+
+    </div>
+
+
+    <!-- Validation Message -->
+
+    <div id="monthlyPriceValidationMessage"></div>
+
+
+    <!-- Save Button -->
+
+    <button
+    id="saveMonthlyPriceButton"
+    onclick="saveMonthlyPriceChanges()"
+    disabled
+>
+
+    Save Price
+
+</button>
+
+
+    <!-- Back Button -->
+
+    <button
+    class="backButton"
+    onclick="closeMonthlyPriceScreen()"
+>
+
+    Back
+
+</button>
+
+</section>
+
+<!-- Monthly Expense Deletion Screen -->
+
+<section id="monthlyDeleteScreen" class="screen">
+
+    <h1>Delete Expense</h1>
+
+    <div id="monthlyDeleteExpenseName"></div>
+
+
+    <!-- Current Monthly Cost -->
+
+    <div class="allowanceManagementPanel">
+
+        <p>Current Month's Cost</p>
+
+        <div id="monthlyDeleteCurrentCost">
+
+            $0.00
+
+        </div>
+
+        <div id="monthlyDeleteRegularCost"></div>
+
+    </div>
+
+
+    <!-- Deletion Options -->
+
+    <div
+        id="monthlyDeleteSchedulePanel"
+        class="allowanceManagementPanel"
+        hidden
+    >
+
+        <h2>When should this expense end?</h2>
+
+
+        <!-- Keep Current Month -->
+
+        <label class="allowanceChoice">
+
+            <input
+                type="radio"
+                name="monthlyDeleteChoice"
+                value="keep"
+                checked
+                onchange="updateMonthlyDeleteForm()"
+            >
+
+            <div class="allowanceChoiceContent">
+
+                <div class="allowanceChoiceHeader">
+
+                    <span>Keep This Month's Cost</span>
+
+                </div>
+
+                <div class="allowanceChoiceDescription">
+
+                    Retain this month's expense and
+                    remove it from all future months.
+
+                </div>
+
+            </div>
+
+        </label>
+
+
+        <!-- Remove Current Month -->
+
+        <label class="allowanceChoice">
+
+            <input
+                type="radio"
+                name="monthlyDeleteChoice"
+                value="remove"
+                onchange="updateMonthlyDeleteForm()"
+            >
+
+            <div class="allowanceChoiceContent">
+
+                <div class="allowanceChoiceHeader">
+
+                    <span>Remove This Month's Cost</span>
+
+                </div>
+
+                <div class="allowanceChoiceDescription">
+
+                    Remove this month's expense as
+                    well as all future costs.
+
+                </div>
+
+            </div>
+
+        </label>
+
+    </div>
+
+
+    <!-- Deletion Preview -->
+
+    <div
+        id="monthlyDeletePreviewPanel"
+        class="allowanceManagementPanel"
+    >
+
+        <h2>Deletion Preview</h2>
+
+        <div class="allowancePreviewRow">
+
+            <span id="monthlyDeletePreviewCurrentMonth"></span>
+
+            <span id="monthlyDeletePreviewCurrentAmount"></span>
+
+        </div>
+
+        <div class="allowancePreviewRow">
+
+            <span id="monthlyDeletePreviewNextMonth"></span>
+
+            <span id="monthlyDeletePreviewNextAmount">
+
+                $0.00
+
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- Historical Records Notice -->
+
+    <div id="monthlyDeleteNotice">
+
+        This expense will be removed from your
+        Monthly Expenses list. Previous months'
+        records will not be affected.
+
+    </div>
+
+
+    <!-- Confirm Deletion -->
+
+    <button
+    id="confirmMonthlyDeleteButton"
+    onclick="confirmMonthlyExpenseDeletion()"
+    disabled
+>
+
+    Delete Expense
+
+</button>
+
+
+    <!-- Cancel Deletion -->
+
+    <button
+    class="backButton"
+    onclick="closeMonthlyDeleteScreen()"
+>
+
+    Cancel
+
+</button>
 
 </section>
 
@@ -776,7 +1164,7 @@
 
     </div>
 
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=5"></script>
 
 </body>
 

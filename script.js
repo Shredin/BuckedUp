@@ -12,6 +12,13 @@ let monthlyExpenses = JSON.parse(
     localStorage.getItem("monthlyExpenses") || "[]"
 );
 
+let monthlyExpenseHistory = JSON.parse(
+    localStorage.getItem("monthlyExpenseHistory") || "{}"
+);
+
+let lastProcessedExpenseMonth =
+    localStorage.getItem("lastProcessedExpenseMonth");
+
 // Daily Expenses V2
 
 let dailyCategories = JSON.parse(
@@ -43,6 +50,8 @@ let calendarMonth = new Date().getMonth();
 let selectedCalendarDate = null;
 
 let calendarMonthlySummaryExpanded = false;
+
+let calendarMonthlySSBExpanded = false;
 
 let dailyCategoryHistory = JSON.parse(
     localStorage.getItem("dailyCategoryHistory") || "{}"
@@ -199,6 +208,127 @@ function saveMonthlyExpenses() {
 
 }
 
+function saveMonthlyExpenseHistory() {
+
+    localStorage.setItem(
+        "monthlyExpenseHistory",
+        JSON.stringify(monthlyExpenseHistory)
+    );
+
+}
+
+function getMonthlyExpenseTotal(
+    monthKey = getLocalMonthKey()
+) {
+
+    const expenses =
+        monthlyExpenseHistory[monthKey] || {};
+
+    return Object.values(expenses).reduce(
+        (total, expense) =>
+            total + (expense.price ?? 0),
+        0
+    );
+
+}
+
+function getApplicableMonthlyExpensePrice(
+    expenseId,
+    monthKey = getLocalMonthKey()
+) {
+
+    const snapshot =
+        monthlyExpenseHistory[monthKey]?.[expenseId];
+
+    return snapshot?.price ?? 0;
+
+}
+
+function createMonthlyExpenseSnapshot(monthKey) {
+
+    // Do not overwrite an existing monthly snapshot.
+
+    if (
+        Object.prototype.hasOwnProperty.call(
+            monthlyExpenseHistory,
+            monthKey
+        )
+    ) {
+        return;
+    }
+
+
+    monthlyExpenseHistory[monthKey] = {};
+
+
+    monthlyExpenses.forEach(expense => {
+
+        if (expense.price === null) return;
+
+
+        monthlyExpenseHistory[monthKey][expense.id] = {
+
+            name: expense.name,
+
+            price: expense.price
+
+        };
+
+    });
+
+}
+
+function processMonthlyExpenseTransition() {
+
+    const currentMonth = getLocalMonthKey();
+
+
+    // First-time initialization.
+
+    if (!lastProcessedExpenseMonth) {
+
+        createMonthlyExpenseSnapshot(currentMonth);
+
+        lastProcessedExpenseMonth = currentMonth;
+
+    }
+
+
+    // Process any months that have passed.
+
+    else if (lastProcessedExpenseMonth < currentMonth) {
+
+        let monthKey = getNextMonthKey(
+            lastProcessedExpenseMonth
+        );
+
+
+        while (monthKey <= currentMonth) {
+
+            createMonthlyExpenseSnapshot(monthKey);
+
+            monthKey = getNextMonthKey(monthKey);
+
+        }
+
+
+        lastProcessedExpenseMonth = currentMonth;
+
+    }
+
+
+    // Save the historical records.
+
+    saveMonthlyExpenseHistory();
+
+
+    localStorage.setItem(
+        "lastProcessedExpenseMonth",
+        lastProcessedExpenseMonth
+    );
+
+}
+
 function addMonthlyExpense() {
 
     if (monthlyExpenses.length >= MAX_MONTHLY_EXPENSES) {
@@ -233,6 +363,21 @@ function renderMonthlyExpenses() {
 
     list.innerHTML = "";
 
+
+    // Retrieve the current month's information.
+
+    const currentMonth = getLocalMonthKey();
+
+    const nextMonthName = new Date(
+        new Date().getFullYear(),
+        new Date().getMonth() + 1,
+        1
+    ).toLocaleDateString(
+        "en-CA",
+        { month: "long" }
+    );
+
+
     monthlyExpenses.forEach((expense, index) => {
 
         const button = document.createElement("button");
@@ -241,7 +386,14 @@ function renderMonthlyExpenses() {
             "expenseButton monthlyExpenseButton";
 
 
-        // Expense name
+        // Create the main button row.
+
+        const mainRow = document.createElement("div");
+
+        mainRow.className = "monthlyExpenseMainRow";
+
+
+        // Expense name.
 
         const name = document.createElement("span");
 
@@ -250,7 +402,17 @@ function renderMonthlyExpenses() {
         name.textContent = expense.name;
 
 
-        // Expense price
+        // Retrieve the current month's cost.
+
+        const snapshot =
+            monthlyExpenseHistory[currentMonth]?.[expense.id];
+
+        const hasCurrentMonthCost = Boolean(snapshot);
+
+        const currentMonthPrice = snapshot?.price ?? 0;
+
+
+        // Expense price.
 
         const price = document.createElement("span");
 
@@ -258,14 +420,50 @@ function renderMonthlyExpenses() {
 
         price.textContent = expense.price === null
             ? "Not set"
-            : formatCurrency(expense.price);
+            : formatCurrency(currentMonthPrice);
 
 
-        // Assemble the button
+        // Assemble the main row.
 
-        button.appendChild(name);
+        mainRow.appendChild(name);
 
-        button.appendChild(price);
+        mainRow.appendChild(price);
+
+        button.appendChild(mainRow);
+
+
+        // Determine whether additional price
+        // information is required.
+
+        const hasScheduledChange =
+            expense.price !== null &&
+            (
+                !hasCurrentMonthCost ||
+                currentMonthPrice !== expense.price
+            );
+
+
+        // Display the future recurring price.
+
+        if (hasScheduledChange) {
+
+            const scheduledInfo =
+                document.createElement("span");
+
+            scheduledInfo.className =
+                "monthlyExpenseScheduledInfo";
+
+            scheduledInfo.textContent =
+                formatCurrency(expense.price) +
+                " starting " +
+                nextMonthName;
+
+            button.appendChild(scheduledInfo);
+
+        }
+
+
+        // Open the individual expense.
 
         button.addEventListener("click", () => {
 
@@ -273,11 +471,13 @@ function renderMonthlyExpenses() {
 
         });
 
+
         list.appendChild(button);
 
     });
 
-        updateMonthlyExpenseCount();
+
+    updateMonthlyExpenseCount();
 
     updateMonthlyTotal();
 
@@ -336,10 +536,12 @@ function openMonthlyExpense(index) {
 
 function updateMonthlyExpensePrice() {
 
-    if (selectedMonthlyExpenseIndex === null) return;
+    const expense = getSelectedMonthlyExpense();
 
-    const expense =
-        monthlyExpenses[selectedMonthlyExpenseIndex];
+    if (!expense) return;
+
+
+    // Retrieve the display elements.
 
     const priceDisplay = document.getElementById(
         "monthlyExpensePrice"
@@ -349,20 +551,110 @@ function updateMonthlyExpensePrice() {
         "setMonthlyPriceButton"
     );
 
+    const priceLabel = document.getElementById(
+        "monthlyExpensePriceLabel"
+    );
+
+    const regularPriceInfo = document.getElementById(
+        "monthlyRegularPriceInfo"
+    );
+
+    const regularPriceAmount = document.getElementById(
+        "monthlyRegularPriceAmount"
+    );
+
+    const effectiveDate = document.getElementById(
+        "monthlyRegularPriceEffectiveDate"
+    );
+
+
+    // Reset the display.
+
+    priceLabel.textContent = "Monthly Cost";
+
+    regularPriceInfo.hidden = true;
+
+    regularPriceAmount.textContent = "";
+
+    effectiveDate.textContent = "";
+
+
+    // Handle unconfigured expenses.
+
     if (expense.price === null) {
 
         priceDisplay.textContent = "Not set";
 
         priceButton.textContent = "Set Price";
 
-    } else {
-
-        priceDisplay.textContent =
-            formatCurrency(expense.price);
-
-        priceButton.textContent = "Change Price";
+        return;
 
     }
+
+
+    // Retrieve current and regular monthly costs.
+
+    const currentMonth = getLocalMonthKey();
+
+    const snapshot =
+        monthlyExpenseHistory[currentMonth]?.[expense.id];
+
+    const hasCurrentMonthCost = Boolean(snapshot);
+
+    const currentMonthPrice = snapshot?.price ?? 0;
+
+    const regularPrice = expense.price;
+
+
+    // Display this month's applicable cost.
+
+    priceDisplay.textContent =
+        formatCurrency(currentMonthPrice);
+
+    priceButton.textContent = "Change Price";
+
+
+    // No additional information is needed when
+    // the current and regular costs are identical.
+
+    if (
+        hasCurrentMonthCost &&
+        currentMonthPrice === regularPrice
+    ) return;
+
+
+    // Retrieve the current and upcoming month names.
+
+    const currentMonthName = new Date().toLocaleDateString(
+        "en-CA",
+        { month: "long" }
+    );
+
+    const details = getAllowanceMonthDetails();
+
+
+    // Display the current month's label.
+
+    priceLabel.textContent =
+        currentMonthName + " Cost";
+
+
+    // Display the future recurring cost.
+
+    regularPriceAmount.textContent =
+        "Regular cost: " +
+        formatCurrency(regularPrice) +
+        "/month";
+
+
+    // Distinguish new expenses from price changes.
+
+    effectiveDate.textContent =
+        (hasCurrentMonthCost ? "Effective " : "Starting ") +
+        details.nextMonthName;
+
+
+    regularPriceInfo.hidden = false;
 
 }
 
@@ -396,31 +688,639 @@ function renameMonthlyExpense() {
 
 }
 
-function deleteMonthlyExpense() {
+function updateMonthlyDeleteForm() {
 
-    if (selectedMonthlyExpenseIndex === null) return;
+    const expense = getSelectedMonthlyExpense();
 
-    const expense =
-        monthlyExpenses[selectedMonthlyExpenseIndex];
+    if (!expense) return null;
 
-    const confirmed = confirm(
-        `Are you sure you want to delete "${expense.name}"?`
+
+    // Retrieve the current month's record.
+
+    const currentMonth = getLocalMonthKey();
+
+    const snapshot =
+        monthlyExpenseHistory[currentMonth]?.[expense.id];
+
+    const hasCurrentMonthCost = Boolean(snapshot);
+
+    const currentMonthPrice = snapshot?.price ?? 0;
+
+
+    // Retrieve the selected deletion option.
+
+    const choice = document.querySelector(
+        'input[name="monthlyDeleteChoice"]:checked'
+    )?.value || "keep";
+
+
+    // Determine whether to retain this month's cost.
+
+    const keepCurrentMonth =
+        hasCurrentMonthCost && choice === "keep";
+
+
+    const previewCurrentPrice = keepCurrentMonth
+        ? currentMonthPrice
+        : 0;
+
+
+    // Update the preview amounts.
+
+    const currentAmount = document.getElementById(
+        "monthlyDeletePreviewCurrentAmount"
     );
 
-    if (!confirmed) return;
+    currentAmount.textContent =
+        formatCurrency(previewCurrentPrice);
+
+
+    currentAmount.style.color = keepCurrentMonth
+        ? "#ffffff"
+        : "#4ade80";
+
+
+    document.getElementById(
+        "monthlyDeletePreviewNextAmount"
+    ).textContent = formatCurrency(0);
+
+
+    // Return the deletion settings for later use.
+
+    return {
+
+        keepCurrentMonth: keepCurrentMonth,
+
+        currentMonthPrice: previewCurrentPrice
+
+    };
+
+}
+
+function openMonthlyDeleteScreen() {
+
+    const expense = getSelectedMonthlyExpense();
+
+    if (!expense) return;
+
+
+    // Process any outstanding monthly transitions.
+
+    processMonthlyExpenseTransition();
+
+
+    // Retrieve the current month's historical record.
+
+    const currentMonth = getLocalMonthKey();
+
+    const snapshot =
+        monthlyExpenseHistory[currentMonth]?.[expense.id];
+
+
+    const hasCurrentMonthCost = Boolean(snapshot);
+
+    const currentMonthPrice = snapshot?.price ?? 0;
+
+
+    // Display the expense name.
+
+    document.getElementById(
+        "monthlyDeleteExpenseName"
+    ).textContent = expense.name;
+
+
+    // Display the current month's cost.
+
+    document.getElementById(
+        "monthlyDeleteCurrentCost"
+    ).textContent = hasCurrentMonthCost
+        ? formatCurrency(currentMonthPrice)
+        : expense.price === null
+            ? "Not set"
+            : "Not included";
+
+
+    // Display the regular recurring cost.
+
+    document.getElementById(
+        "monthlyDeleteRegularCost"
+    ).textContent = expense.price === null
+        ? ""
+        : "Regular cost: " +
+          formatCurrency(expense.price) +
+          "/month";
+
+
+    // Only display scheduling options when
+    // the expense has a current month record.
+
+    document.getElementById(
+        "monthlyDeleteSchedulePanel"
+    ).hidden = !hasCurrentMonthCost;
+
+
+    // Reset the default scheduling choice.
+
+    document.querySelector(
+        'input[name="monthlyDeleteChoice"][value="keep"]'
+    ).checked = true;
+
+
+    // Populate the preview.
+
+    const details = getAllowanceMonthDetails();
+
+
+    document.getElementById(
+        "monthlyDeletePreviewCurrentMonth"
+    ).textContent = details.currentMonthName;
+
+
+    document.getElementById(
+        "monthlyDeletePreviewCurrentAmount"
+    ).textContent = formatCurrency(currentMonthPrice);
+
+
+    document.getElementById(
+        "monthlyDeletePreviewNextMonth"
+    ).textContent = details.nextMonthName + " onward";
+
+
+    document.getElementById(
+        "monthlyDeletePreviewNextAmount"
+    ).textContent = formatCurrency(0);
+
+
+    // Reset the preview colour.
+
+    document.getElementById(
+        "monthlyDeletePreviewCurrentAmount"
+    ).style.color = "#ffffff";
+
+
+   // Enable deletion after initialization.
+
+document.getElementById(
+    "confirmMonthlyDeleteButton"
+).disabled = false;
+
+
+    showScreen("monthlyDeleteScreen");
+
+updateMonthlyDeleteForm();
+
+}
+
+function closeMonthlyDeleteScreen() {
+
+    showScreen("monthlyExpenseScreen");
+
+}
+
+function confirmMonthlyExpenseDeletion() {
+
+    const expense = getSelectedMonthlyExpense();
+
+    if (!expense) return;
+
+
+    // Process any outstanding monthly transitions
+    // before removing the expense.
+
+    processMonthlyExpenseTransition();
+
+
+    // Retrieve the selected deletion settings.
+
+    const deletionData = updateMonthlyDeleteForm();
+
+    if (!deletionData) return;
+
+
+    const currentMonth = getLocalMonthKey();
+
+
+    // Remove the current month's historical record
+    // only if the user chooses not to retain it.
+
+    if (!deletionData.keepCurrentMonth) {
+
+        if (monthlyExpenseHistory[currentMonth]) {
+
+            delete monthlyExpenseHistory[
+                currentMonth
+            ][expense.id];
+
+        }
+
+    }
+
+
+    // Remove the expense from the active list.
 
     monthlyExpenses.splice(
         selectedMonthlyExpenseIndex,
         1
     );
 
+
+    // Clear the selected expense.
+
     selectedMonthlyExpenseIndex = null;
+
+
+    // Save both sets of records.
 
     saveMonthlyExpenses();
 
+    saveMonthlyExpenseHistory();
+
+
+    // Refresh the Monthly Expenses menu.
+
     renderMonthlyExpenses();
 
+
+    // Return to the Monthly Expenses screen.
+
     showScreen("monthlyScreen");
+
+}
+
+function getSelectedMonthlyExpense() {
+
+    if (selectedMonthlyExpenseIndex === null) {
+
+        return null;
+
+    }
+
+    return monthlyExpenses[
+        selectedMonthlyExpenseIndex
+    ] || null;
+
+}
+
+function updateMonthlyPriceForm() {
+
+    const expense = getSelectedMonthlyExpense();
+
+    const saveButton = document.getElementById(
+        "saveMonthlyPriceButton"
+    );
+
+    saveButton.disabled = true;
+
+    if (!expense) return null;
+
+
+    const input = document.getElementById(
+        "regularMonthlyPriceInput"
+    );
+
+    const message = document.getElementById(
+        "monthlyPriceValidationMessage"
+    );
+
+    const schedulePanel = document.getElementById(
+        "monthlyPriceSchedulePanel"
+    );
+
+    const previewPanel = document.getElementById(
+        "monthlyPricePreviewPanel"
+    );
+
+
+    // Reset validation and panels.
+
+    message.textContent = "";
+
+    input.classList.remove("allowanceInputInvalid");
+
+    schedulePanel.hidden = true;
+
+    previewPanel.hidden = true;
+
+
+    // Validate the entered price.
+
+    const value = input.value.trim();
+
+    if (value === "") return null;
+
+
+    const price = parseAllowanceInput(value);
+
+
+    if (price === null) {
+
+        message.textContent =
+            "Enter a valid price with up to two decimal places.";
+
+        input.classList.add("allowanceInputInvalid");
+
+        return null;
+
+    }
+
+
+    // Retrieve the current and next month.
+
+    const details = getAllowanceMonthDetails();
+
+
+    // Display the scheduling options.
+
+    schedulePanel.hidden = false;
+
+
+    const scheduleChoice = document.querySelector(
+        'input[name="monthlyPriceScheduleChoice"]:checked'
+    )?.value || "current";
+
+
+    // Determine the applicable current month cost.
+
+    let currentMonthPrice = price;
+
+
+    if (scheduleChoice === "nextMonth") {
+
+        currentMonthPrice =
+            getApplicableMonthlyExpensePrice(
+                expense.id
+            );
+
+    }
+
+
+    // Display the expense preview.
+
+    previewPanel.hidden = false;
+
+
+    document.getElementById(
+        "monthlyPricePreviewCurrentMonth"
+    ).textContent = details.currentMonthName;
+
+
+    document.getElementById(
+        "monthlyPricePreviewCurrentAmount"
+    ).textContent = formatCurrency(
+        currentMonthPrice
+    );
+
+
+    document.getElementById(
+        "monthlyPricePreviewNextMonth"
+    ).textContent =
+        details.nextMonthName + " onward";
+
+
+    document.getElementById(
+        "monthlyPricePreviewNextAmount"
+    ).textContent = formatCurrency(price);
+
+
+    // Enable the Save button.
+
+    saveButton.disabled = false;
+
+
+    return {
+
+        regularPrice: price,
+
+        currentMonthPrice: currentMonthPrice,
+
+        scheduleChoice: scheduleChoice
+
+    };
+
+}
+
+function formatMonthlyPriceInput() {
+
+    const input = document.getElementById(
+        "regularMonthlyPriceInput"
+    );
+
+    const price = parseAllowanceInput(
+        input.value
+    );
+
+
+    if (price === null) return;
+
+
+    input.value = (price / 100).toFixed(2);
+
+
+    updateMonthlyPriceForm();
+
+}
+
+function openMonthlyPriceScreen() {
+
+    const expense = getSelectedMonthlyExpense();
+
+    if (!expense) return;
+
+
+    const isFirstPrice = expense.price === null;
+
+
+    // Screen heading.
+
+    document.getElementById(
+        "monthlyPriceScreenTitle"
+    ).textContent = isFirstPrice
+        ? "Set Price"
+        : "Change Price";
+
+
+    // Expense name.
+
+    document.getElementById(
+        "monthlyPriceExpenseName"
+    ).textContent = expense.name;
+
+
+    // Existing regular monthly price.
+
+    document.getElementById(
+        "regularMonthlyPriceInput"
+    ).value = isFirstPrice
+        ? ""
+        : (expense.price / 100).toFixed(2);
+
+
+    // Scheduling panel heading.
+
+    document.getElementById(
+        "monthlyPriceScheduleTitle"
+    ).textContent = isFirstPrice
+        ? "Apply Monthly Expense"
+        : "Apply Changes";
+
+
+    document.getElementById(
+        "monthlyPriceScheduleDescription"
+    ).textContent = isFirstPrice
+        ? "Would you like to include this expense in the current month?"
+        : "When should the new monthly cost take effect?";
+
+
+    // Current month option.
+
+    document.getElementById(
+        "monthlyPriceCurrentTitle"
+    ).textContent = isFirstPrice
+        ? "Include This Month"
+        : "Effective Immediately";
+
+
+    document.getElementById(
+        "monthlyPriceCurrentDescription"
+    ).textContent = isFirstPrice
+        ? "Include this expense in the current month and all future months."
+        : "Update this month's cost and all future months.";
+
+
+    // Next month option.
+
+    document.getElementById(
+        "monthlyPriceNextDescription"
+    ).textContent = isFirstPrice
+        ? "Include this expense starting next month."
+        : "Keep this month's cost unchanged.";
+
+
+    // Default scheduling choice.
+
+    document.querySelector(
+        'input[name="monthlyPriceScheduleChoice"][value="' +
+        (isFirstPrice ? "current" : "nextMonth") +
+        '"]'
+    ).checked = true;
+
+
+    // Reset validation and preview.
+
+    document.getElementById(
+        "monthlyPriceValidationMessage"
+    ).textContent = "";
+
+
+    document.getElementById(
+        "regularMonthlyPriceInput"
+    ).classList.remove("allowanceInputInvalid");
+
+
+    document.getElementById(
+        "monthlyPriceSchedulePanel"
+    ).hidden = isFirstPrice;
+
+
+    document.getElementById(
+        "monthlyPricePreviewPanel"
+    ).hidden = true;
+
+
+    // Configure the Save button.
+
+    const saveButton = document.getElementById(
+        "saveMonthlyPriceButton"
+    );
+
+    saveButton.textContent = isFirstPrice
+        ? "Save Price"
+        : "Save Changes";
+
+    saveButton.disabled = true;
+
+
+    showScreen("monthlyPriceScreen");
+
+updateMonthlyPriceForm();
+
+
+}
+
+function saveMonthlyPriceChanges() {
+
+    const expense = getSelectedMonthlyExpense();
+
+    if (!expense) return;
+
+
+    // Process any outstanding monthly transitions
+    // before changing the recurring price.
+
+    processMonthlyExpenseTransition();
+
+
+    // Validate the form.
+
+    const priceData = updateMonthlyPriceForm();
+
+    if (!priceData) return;
+
+
+    const currentMonth = getLocalMonthKey();
+
+
+    // Ensure the current month has a snapshot.
+
+    if (!monthlyExpenseHistory[currentMonth]) {
+
+        createMonthlyExpenseSnapshot(currentMonth);
+
+    }
+
+
+    // Update the current month's historical cost
+    // only if requested by the user.
+
+    if (priceData.scheduleChoice === "current") {
+
+        monthlyExpenseHistory[currentMonth][expense.id] = {
+
+            name: expense.name,
+
+            price: priceData.regularPrice
+
+        };
+
+    }
+
+
+    // Update the regular recurring price.
+
+    expense.price = priceData.regularPrice;
+
+
+    // Save both sets of records.
+
+    saveMonthlyExpenses();
+
+    saveMonthlyExpenseHistory();
+
+
+    // Refresh the Monthly Expenses interface.
+
+    renderMonthlyExpenses();
+
+    closeMonthlyPriceScreen();
+
+}
+
+
+function closeMonthlyPriceScreen() {
+
+    updateMonthlyExpensePrice();
+
+    showScreen("monthlyExpenseScreen");
 
 }
 
@@ -474,15 +1374,167 @@ function setMonthlyExpensePrice() {
 
 }
 
+function getDeletedMonthlyExpenseTotal(
+    monthKey = getLocalMonthKey()
+) {
+
+    // Retrieve the selected month's historical records.
+
+    const snapshot =
+        monthlyExpenseHistory[monthKey] || {};
+
+
+    // Create a set of all active expense IDs.
+
+    const activeExpenseIds = new Set(
+        monthlyExpenses.map(expense => expense.id)
+    );
+
+
+    // Calculate the total cost of historical expenses
+    // that no longer exist in the active list.
+
+    return Object.entries(snapshot).reduce(
+        (total, [expenseId, expense]) => {
+
+            if (activeExpenseIds.has(expenseId)) {
+
+                return total;
+
+            }
+
+            return total + (expense.price ?? 0);
+
+        },
+        0
+    );
+
+}
+
 function updateMonthlyTotal() {
 
-    const total = monthlyExpenses.reduce(
+    // Calculate the current month's historical total.
+
+    const currentMonthTotal =
+        getMonthlyExpenseTotal();
+
+
+    // Calculate the regular recurring total.
+
+    const regularMonthlyTotal = monthlyExpenses.reduce(
         (sum, expense) => sum + (expense.price ?? 0),
         0
     );
 
-    document.getElementById("monthlyTotal").textContent =
-        formatCurrency(total);
+
+    // Retrieve the display elements.
+
+    const totalLabel = document.getElementById(
+        "monthlyTotalLabel"
+    );
+
+    const totalDisplay = document.getElementById(
+        "monthlyTotal"
+    );
+
+    const frequency = document.getElementById(
+        "monthlyTotalFrequency"
+    );
+
+    const regularTotalInfo = document.getElementById(
+        "monthlyRegularTotalInfo"
+    );
+
+    const regularTotalAmount = document.getElementById(
+        "monthlyRegularTotalAmount"
+    );
+
+    const effectiveDate = document.getElementById(
+        "monthlyRegularTotalEffectiveDate"
+    );
+
+
+    // Reset the display.
+
+    totalLabel.textContent = "Total Monthly Cost";
+
+    totalDisplay.textContent =
+        formatCurrency(currentMonthTotal);
+
+    frequency.hidden = false;
+
+    regularTotalInfo.hidden = true;
+
+    regularTotalAmount.textContent = "";
+
+    effectiveDate.textContent = "";
+
+    // Calculate retained deleted expense costs.
+
+const deletedExpenseTotal =
+    getDeletedMonthlyExpenseTotal();
+
+const deletedCostInfo = document.getElementById(
+    "monthlyDeletedCostInfo"
+);
+
+
+// Reset the deleted expense indicator.
+
+deletedCostInfo.hidden = true;
+
+deletedCostInfo.textContent = "";
+
+
+// Display the indicator when applicable.
+
+if (deletedExpenseTotal > 0) {
+
+    deletedCostInfo.textContent =
+        "Includes " +
+        formatCurrency(deletedExpenseTotal) +
+        " from deleted expenses";
+
+    deletedCostInfo.hidden = false;
+
+}
+
+
+    // Hide additional information when both
+    // totals are identical.
+
+    if (
+        currentMonthTotal === regularMonthlyTotal
+    ) return;
+
+
+    // Retrieve the month names.
+
+    const currentMonthName = new Date().toLocaleDateString(
+        "en-CA",
+        { month: "long" }
+    );
+
+    const details = getAllowanceMonthDetails();
+
+
+    // Update the current month's label.
+
+    totalLabel.textContent =
+        currentMonthName + " Total";
+
+    frequency.hidden = true;
+
+
+    // Display the regular recurring total.
+
+    regularTotalAmount.textContent =
+        formatCurrency(regularMonthlyTotal);
+
+    effectiveDate.textContent =
+        details.nextMonthName + " onward";
+
+    regularTotalInfo.hidden = false;
 
 }
 
@@ -2620,9 +3672,19 @@ function checkDailyDateTransition() {
 
     if (monthChanged) {
 
-        processDailyMonthlyTransition();
+    processDailyMonthlyTransition();
+
+    processMonthlyExpenseTransition();
+
+    renderMonthlyExpenses();
+
+    if (getSelectedMonthlyExpense()) {
+
+        updateMonthlyExpensePrice();
 
     }
+
+}
 
 
     // Update tracked dates
@@ -3788,6 +4850,82 @@ function renderCalendarDayDetails(dateKey) {
 
 }
 
+function getCalendarMonthlySSBData(monthKey) {
+
+    // Retrieve the selected month's expense snapshot.
+
+    const snapshot =
+        monthlyExpenseHistory[monthKey] || {};
+
+
+    // Retrieve all active monthly expense IDs.
+
+    const activeExpenseIds = new Set(
+        monthlyExpenses.map(expense => expense.id)
+    );
+
+
+    // Build the historical expense breakdown.
+
+    const expenses = Object.entries(snapshot).map(
+        ([expenseId, expense]) => {
+
+            return {
+
+                id: expenseId,
+
+                name: expense.name,
+
+                price: expense.price ?? 0,
+
+                isDeleted: !activeExpenseIds.has(expenseId)
+
+            };
+
+        }
+    );
+
+
+    // Calculate the total SSB cost.
+
+    const total = expenses.reduce(
+        (sum, expense) => sum + expense.price,
+        0
+    );
+
+
+    // Calculate retained deleted expense costs.
+
+    const deletedTotal = expenses.reduce(
+        (sum, expense) => {
+
+            return expense.isDeleted
+                ? sum + expense.price
+                : sum;
+
+        },
+        0
+    );
+
+
+    // Return the complete monthly SSB summary.
+
+    return {
+
+        expenses: expenses,
+
+        total: total,
+
+        deletedTotal: deletedTotal,
+
+        expenseCount: expenses.length,
+
+        hasRecords: expenses.length > 0
+
+    };
+
+}
+
 function getCalendarMonthlySummaryData(monthKey) {
 
     const allowances =
@@ -3952,6 +5090,248 @@ function addCalendarSummaryProgressBar(
 
 }
 
+function toggleCalendarMonthlySSB() {
+
+    calendarMonthlySSBExpanded =
+        !calendarMonthlySSBExpanded;
+
+    renderCalendarMonthlySummary();
+
+}
+
+function renderCalendarMonthlySSB(parent, monthKey) {
+
+    // Retrieve the selected month's SSB data.
+
+    const ssbData =
+        getCalendarMonthlySSBData(monthKey);
+
+
+    // Create the main SSB section.
+
+    const section = document.createElement("div");
+
+    section.className = "calendarSSBSection";
+
+    // Handle months without recorded SSB expenses.
+
+if (!ssbData.hasRecords) {
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarSSBHeading",
+        "Subscriptions, Services & Bills"
+    );
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarSSBTotal",
+        formatCurrency(0)
+    );
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarSSBCount",
+        "No monthly expenses accounted for."
+    );
+
+    parent.appendChild(section);
+
+    return;
+
+}
+
+
+    // Create the expandable SSB header.
+
+const header = document.createElement("button");
+
+header.type = "button";
+
+header.className = "calendarSSBHeader";
+
+header.setAttribute(
+    "aria-expanded",
+    String(calendarMonthlySSBExpanded)
+);
+
+header.setAttribute(
+    "aria-controls",
+    "calendarSSBBreakdown"
+);
+
+header.addEventListener(
+    "click",
+    toggleCalendarMonthlySSB
+);
+
+
+// Create the heading row.
+
+const headingRow = document.createElement("div");
+
+headingRow.className = "calendarSSBHeadingRow";
+
+
+// Create the section heading.
+
+const heading = document.createElement("div");
+
+heading.className = "calendarSSBHeading";
+
+heading.textContent =
+    "Subscriptions, Services & Bills";
+
+headingRow.appendChild(heading);
+
+
+// Create the expansion arrow.
+
+const arrow = document.createElement("span");
+
+arrow.className = "calendarSSBArrow";
+
+arrow.textContent =
+    calendarMonthlySSBExpanded ? "▲" : "▼";
+
+arrow.setAttribute("aria-hidden", "true");
+
+headingRow.appendChild(arrow);
+
+header.appendChild(headingRow);
+
+section.appendChild(header);
+
+
+    // Display the total SSB cost.
+
+    addCalendarDetailElement(
+        header,
+        "div",
+        "calendarSSBTotal",
+        formatCurrency(ssbData.total)
+    );
+
+
+    // Display the number of recorded expenses.
+
+    addCalendarDetailElement(
+        header,
+        "div",
+        "calendarSSBCount",
+        ssbData.expenseCount +
+        (ssbData.expenseCount === 1
+            ? " expense"
+            : " expenses") +
+        " accounted for this month"
+    );
+
+
+    // Create the expense breakdown container.
+
+    const breakdown = document.createElement("div");
+
+    breakdown.className = "calendarSSBBreakdown";
+
+    breakdown.id = "calendarSSBBreakdown";
+
+breakdown.hidden = !calendarMonthlySSBExpanded;
+
+
+    // Create an individual row for each expense.
+
+    ssbData.expenses.forEach(expense => {
+
+        const row = document.createElement("div");
+
+        row.className = "calendarSSBExpenseRow";
+
+
+        // Create the expense name container.
+
+        const nameContainer =
+            document.createElement("div");
+
+        nameContainer.className =
+            "calendarSSBExpenseNameContainer";
+
+
+        // Display the historical expense name.
+
+        addCalendarDetailElement(
+            nameContainer,
+            "div",
+            "calendarSSBExpenseName",
+            expense.name
+        );
+
+
+        // Identify deleted expenses.
+
+        if (expense.isDeleted) {
+
+            addCalendarDetailElement(
+                nameContainer,
+                "div",
+                "calendarSSBDeletedLabel",
+                "Deleted"
+            );
+
+        }
+
+
+        row.appendChild(nameContainer);
+
+
+        // Display the historical expense price.
+
+        addCalendarDetailElement(
+            row,
+            "div",
+            "calendarSSBExpensePrice",
+            formatCurrency(expense.price)
+        );
+
+
+        breakdown.appendChild(row);
+
+    });
+
+
+    // Create the breakdown total row.
+
+    const totalRow = document.createElement("div");
+
+    totalRow.className = "calendarSSBBreakdownTotal";
+
+
+    addCalendarDetailElement(
+        totalRow,
+        "span",
+        "calendarSSBBreakdownTotalLabel",
+        "Total SSB"
+    );
+
+
+    addCalendarDetailElement(
+        totalRow,
+        "span",
+        "calendarSSBBreakdownTotalAmount",
+        formatCurrency(ssbData.total)
+    );
+
+
+    breakdown.appendChild(totalRow);
+
+    section.appendChild(breakdown);
+
+    parent.appendChild(section);
+
+}
+
 function renderCalendarMonthlySummary() {
 
     const panel = document.getElementById(
@@ -4015,16 +5395,34 @@ function renderCalendarMonthlySummary() {
 
     if (data.categories.length === 0) {
 
+    const ssbData =
+        getCalendarMonthlySSBData(monthKey);
+
+    if (ssbData.hasRecords) {
+
         addCalendarDetailElement(
             panel,
-            "p",
+            "div",
             "calendarDetailsMessage",
-            "No budget or spending records are "
-            + "available for this month."
+            "No daily expense records for this month."
         );
 
-        return;
+        renderCalendarMonthlySSB(panel, monthKey);
+
+    } else {
+
+        addCalendarDetailElement(
+            panel,
+            "div",
+            "calendarDetailsMessage",
+            "No expense records for this month."
+        );
+
     }
+
+    return;
+
+}
 
 
     // Total monthly allowance
@@ -4256,6 +5654,8 @@ function renderCalendarMonthlySummary() {
         );
 
     });
+
+    renderCalendarMonthlySSB(panel, monthKey);
 
 }
 
