@@ -2121,3 +2121,367 @@ button:active {
     white-space: nowrap;
 }
 
+/* ========================================
+   GLOBAL BUCKED UP LOGO
+======================================== */
+
+.appLogo {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+}
+
+.appLogo img {
+    display: block;
+    width: 80px;
+    height: 80px;
+
+    object-fit: contain;
+
+    background-color: #000000;
+    border: 3px solid #b91c1c;
+    border-radius: 18px;
+}
+
+/* ========================================
+   YEARLY EXPENSES MAIN SCREEN
+======================================== */
+
+#yearlyTotal {
+    color: #ff4444;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+#yearlyExpenseCount {
+    color: #888888;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+#yearlyExpenseList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+#yearlyExpenseLimitMessage {
+    color: #ff4444;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+#yearlyExpenseCount.limitReached {
+    color: #ff4444;
+}
+
+#addYearlyExpenseButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   INDIVIDUAL YEARLY EXPENSE SCREEN
+======================================== */
+
+#yearlyExpenseTitle {
+    margin-bottom: 16px;
+    overflow-wrap: anywhere;
+}
+
+#yearlyExpensePrice {
+    color: #ffffff;
+    font-size: 42px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+#setYearlyPriceButton {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    font-size: 20px;
+    background-color: #b91c1c;
+    border-radius: 12px;
+    margin-bottom: 14px;
+}
+
+
+/* Regular Yearly Cost Information */
+
+#yearlyRegularPriceInfo {
+    margin-top: 16px;
+}
+
+#yearlyRegularPriceInfo[hidden] {
+    display: none;
+}
+
+#yearlyRegularPriceAmount {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#yearlyRegularPriceEffectiveDate {
+    color: #888888;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 4px;
+}
+
+/* ========================================
+   YEARLY PRICE MANAGEMENT
+======================================== */
+
+#yearlyPriceScreenTitle {
+    margin-bottom: 8px;
+}
+
+#yearlyPriceExpenseName {
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Price Input */
+
+#regularYearlyPriceInput {
+    width: 180px;
+    max-width: 80%;
+    background-color: #262626;
+    border: 2px solid #444444;
+    border-radius: 12px;
+    padding: 12px;
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
+    outline: none;
+}
+
+#regularYearlyPriceInput:focus {
+    border-color: #b91c1c;
+}
+
+#regularYearlyPriceInput.invalid {
+    border-color: #ff4444;
+}
+
+
+/* Hidden Panels */
+
+#yearlyPriceSchedulePanel[hidden],
+#yearlyPricePreviewPanel[hidden] {
+    display: none;
+}
+
+
+/* Expense Preview */
+
+#yearlyPricePreviewCurrentAmount,
+#yearlyPricePreviewNextAmount {
+    color: #22c55e;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+
+/* Validation Message */
+
+#yearlyPriceValidationMessage {
+    color: #ff4444;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    overflow-wrap: anywhere;
+}
+
+#yearlyPriceValidationMessage:empty {
+    display: none;
+}
+
+
+/* Save Price Button */
+
+#saveYearlyPriceButton {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    background-color: #b91c1c;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    margin-bottom: 14px;
+    cursor: pointer;
+}
+
+#saveYearlyPriceButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   YEARLY EXPENSE DELETION
+======================================== */
+
+#yearlyDeleteScreen h1 {
+    margin-bottom: 8px;
+}
+
+#yearlyDeleteExpenseName {
+    color: #888888;
+    font-size: 16px;
+    margin-bottom: 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Current Year Cost */
+
+#yearlyDeleteCurrentCost {
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+#yearlyDeleteRegularCost {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+#yearlyDeleteRegularCost:empty {
+    display: none;
+}
+
+
+/* Scheduling Panel */
+
+#yearlyDeleteSchedulePanel[hidden] {
+    display: none;
+}
+
+
+/* Deletion Preview */
+
+#yearlyDeletePreviewCurrentAmount,
+#yearlyDeletePreviewNextAmount {
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#yearlyDeletePreviewCurrentAmount {
+    color: #ffffff;
+}
+
+#yearlyDeletePreviewNextAmount {
+    color: #22c55e;
+}
+
+
+/* Deletion Notice */
+
+#yearlyDeleteNotice {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 4px 10px 24px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Confirm Delete Button */
+
+#confirmYearlyDeleteButton {
+    display: block;
+    width: 100%;
+    padding: 20px;
+    background-color: #b91c1c;
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: bold;
+    border: none;
+    border-radius: 12px;
+    margin-bottom: 14px;
+    cursor: pointer;
+}
+
+#confirmYearlyDeleteButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   YEARLY REGULAR TOTAL DISPLAY
+======================================== */
+
+#yearlyTotalFrequency[hidden] {
+    display: none;
+}
+
+#yearlyRegularTotalInfo {
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #333333;
+}
+
+#yearlyRegularTotalInfo[hidden] {
+    display: none;
+}
+
+#yearlyRegularTotalLabel {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+#yearlyRegularTotalAmount {
+    color: #ffffff;
+    font-size: 26px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+
+#yearlyRegularTotalEffectiveDate {
+    color: #888888;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 4px;
+}
+
+/* ========================================
+   YEARLY DELETED EXPENSE INDICATOR
+======================================== */
+
+#yearlyDeletedCostInfo {
+    color: #888888;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+}
+
+#yearlyDeletedCostInfo[hidden] {
+    display: none;
+}
+

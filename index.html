@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bucked Up</title>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -47,6 +47,10 @@
 
     <div class="container">
 
+        <div class="appLogo">
+    <img src="icon-192.png" alt="Bucked Up Logo">
+</div>
+
        <!-- Home Screen -->
 <section id="homeScreen" class="screen active">
 
@@ -80,9 +84,9 @@
                 Monthly Expenses
             </button>
 
-            <button onclick="showScreen('yearlyScreen')">
-                Yearly Expenses
-            </button>
+            <button onclick="renderYearlyExpenses(); showScreen('yearlyScreen')">
+    Yearly Expenses
+</button>
 
             <button onclick="showScreen('randomScreen')">
                 Random Expenses
@@ -1135,17 +1139,406 @@
 </section>
 
 
-        <!-- Yearly Expenses -->
-        <section id="yearlyScreen" class="screen">
+      <!-- Yearly Expenses Screen -->
+<section id="yearlyScreen" class="screen">
 
-            <h1>Yearly Expenses</h1>
+    <h1>Yearly Expenses</h1>
 
-            <button class="backButton"
-                onclick="showScreen('expensesScreen')">
-                Back
-            </button>
+    <div class="monthlyTotalPanel">
 
-        </section>
+        <p id="yearlyTotalLabel">Total Yearly Cost</p>
+
+        <div id="yearlyTotal">$0.00</div>
+
+        <span id="yearlyTotalFrequency">per year</span>
+
+        <div id="yearlyDeletedCostInfo" hidden></div>
+
+        <!-- Regular Yearly Total -->
+
+        <div id="yearlyRegularTotalInfo" hidden>
+
+            <div id="yearlyRegularTotalLabel">
+                Regular yearly total
+            </div>
+
+            <div id="yearlyRegularTotalAmount">
+                $0.00
+            </div>
+
+            <div id="yearlyRegularTotalEffectiveDate"></div>
+
+        </div>
+
+    </div>
+
+    <div id="yearlyExpenseCount">0/20</div>
+
+    <div id="yearlyExpenseList"></div>
+
+    <button id="addYearlyExpenseButton"
+    class="addExpenseButton"
+    onclick="addYearlyExpense()">
+    + Add Yearly Expense
+</button>
+
+    <div id="yearlyExpenseLimitMessage"></div>
+
+    <button class="backButton"
+        onclick="showScreen('expensesScreen')">
+        Back
+    </button>
+
+</section>
+
+<!-- Individual Yearly Expense Screen -->
+<section id="yearlyExpenseScreen" class="screen">
+
+    <h1 id="yearlyExpenseTitle"></h1>
+
+    <div class="expenseActions">
+
+        <button class="renameButton"
+    onclick="renameYearlyExpense()">
+    Rename
+</button>
+
+        <button
+    class="deleteButton"
+    onclick="openYearlyDeleteScreen()"
+>
+    Delete
+</button>
+
+    </div>
+
+    <div class="pricePanel">
+
+        <p id="yearlyExpensePriceLabel">Yearly Cost</p>
+
+        <div id="yearlyExpensePrice">Not set</div>
+
+        <div id="yearlyRegularPriceInfo" hidden>
+
+            <div id="yearlyRegularPriceAmount"></div>
+
+            <div id="yearlyRegularPriceEffectiveDate"></div>
+
+        </div>
+
+    </div>
+
+    <button
+    id="setYearlyPriceButton"
+    onclick="openYearlyPriceScreen()"
+>
+    Set Price
+</button>
+
+    <button class="backButton"
+        onclick="showScreen('yearlyScreen')">
+        Back
+    </button>
+
+</section>
+
+<!-- Yearly Expense Price Management -->
+
+<section id="yearlyPriceScreen" class="screen">
+
+    <h1 id="yearlyPriceScreenTitle">
+        Set Price
+    </h1>
+
+    <div id="yearlyPriceExpenseName"></div>
+
+
+    <div class="allowanceManagementPanel">
+
+        <p>Regular Yearly Cost</p>
+
+        <div class="allowanceInputWrapper">
+
+            <span>$</span>
+
+            <input
+    id="regularYearlyPriceInput"
+    type="text"
+    inputmode="decimal"
+    placeholder="0.00"
+    autocomplete="off"
+    oninput="updateYearlyPriceForm()"
+    onblur="formatYearlyPriceInput()"
+>
+
+        </div>
+
+    </div>
+
+
+    <div
+        id="yearlyPriceSchedulePanel"
+        class="allowanceManagementPanel"
+        hidden
+    >
+
+        <h2 id="yearlyPriceScheduleTitle">
+            Apply Yearly Expense
+        </h2>
+
+        <p id="yearlyPriceScheduleDescription">
+            Choose when this yearly cost should take effect.
+        </p>
+
+
+        <label class="allowanceChoice">
+
+            <input
+    type="radio"
+    name="yearlyPriceScheduleChoice"
+    value="current"
+    onchange="updateYearlyPriceForm()"
+    checked
+>
+
+            <div>
+
+                <strong id="yearlyPriceCurrentTitle">
+                    Include This Year
+                </strong>
+
+                <span id="yearlyPriceCurrentDescription">
+                    Include the full cost in the current year.
+                </span>
+
+            </div>
+
+        </label>
+
+
+        <label class="allowanceChoice">
+
+           <input
+    type="radio"
+    name="yearlyPriceScheduleChoice"
+    value="nextYear"
+    onchange="updateYearlyPriceForm()"
+>
+
+            <div>
+
+                <strong id="yearlyPriceNextTitle">
+                    Start Next Year
+                </strong>
+
+                <span id="yearlyPriceNextDescription">
+                    Begin accounting for this expense next year.
+                </span>
+
+            </div>
+
+        </label>
+
+    </div>
+
+
+    <div
+        id="yearlyPricePreviewPanel"
+        class="allowanceManagementPanel"
+        hidden
+    >
+
+        <h2>Expense Preview</h2>
+
+        <div class="allowancePreviewRow">
+
+            <span id="yearlyPricePreviewCurrentYear">
+                Current Year
+            </span>
+
+            <span id="yearlyPricePreviewCurrentAmount">
+                $0.00
+            </span>
+
+        </div>
+
+
+        <div class="allowancePreviewRow">
+
+            <span id="yearlyPricePreviewNextYear">
+                Next Year Onward
+            </span>
+
+            <span id="yearlyPricePreviewNextAmount">
+                $0.00
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <div id="yearlyPriceValidationMessage"></div>
+
+
+    <button
+    id="saveYearlyPriceButton"
+    onclick="saveYearlyPriceChanges()"
+    disabled
+>
+    Save Price
+</button>
+
+
+    <button
+    class="backButton"
+    onclick="closeYearlyPriceScreen()"
+>
+    Back
+</button>
+
+</section>
+
+<!-- Yearly Expense Deletion -->
+
+<section id="yearlyDeleteScreen" class="screen">
+
+    <h1>Delete Expense</h1>
+
+    <div id="yearlyDeleteExpenseName"></div>
+
+
+    <div class="allowanceManagementPanel">
+
+        <p>Current Year's Cost</p>
+
+        <div id="yearlyDeleteCurrentCost">
+            Not set
+        </div>
+
+        <div id="yearlyDeleteRegularCost"></div>
+
+    </div>
+
+
+    <div
+        id="yearlyDeleteSchedulePanel"
+        class="allowanceManagementPanel"
+        hidden
+    >
+
+        <h2>When should this expense end?</h2>
+
+
+        <label class="allowanceChoice">
+
+            <input
+    type="radio"
+    name="yearlyDeleteChoice"
+    value="keep"
+    onchange="updateYearlyDeleteForm()"
+    checked
+>
+
+            <div>
+
+                <strong>Keep This Year's Cost</strong>
+
+                <span id="yearlyDeleteKeepDescription">
+                    Retain this year's accounted cost,
+                    but remove this expense from future years.
+                </span>
+
+            </div>
+
+        </label>
+
+
+        <label class="allowanceChoice">
+
+            <input
+    type="radio"
+    name="yearlyDeleteChoice"
+    value="remove"
+    onchange="updateYearlyDeleteForm()"
+>
+
+            <div>
+
+                <strong>Remove This Year's Cost</strong>
+
+                <span id="yearlyDeleteRemoveDescription">
+                    Remove this year's accounted cost
+                    and all future costs.
+                </span>
+
+            </div>
+
+        </label>
+
+    </div>
+
+
+    <div
+        id="yearlyDeletePreviewPanel"
+        class="allowanceManagementPanel"
+    >
+
+        <h2>Deletion Preview</h2>
+
+
+        <div class="allowancePreviewRow">
+
+            <span id="yearlyDeletePreviewCurrentYear">
+                Current Year
+            </span>
+
+            <span id="yearlyDeletePreviewCurrentAmount">
+                $0.00
+            </span>
+
+        </div>
+
+
+        <div class="allowancePreviewRow">
+
+            <span id="yearlyDeletePreviewNextYear">
+                Next Year Onward
+            </span>
+
+            <span id="yearlyDeletePreviewNextAmount">
+                $0.00
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <p id="yearlyDeleteNotice">
+        This expense will be removed from your
+        Yearly Expenses list. Previous years'
+        records will not be affected.
+    </p>
+
+
+    <button
+    id="confirmYearlyDeleteButton"
+    onclick="confirmYearlyExpenseDeletion()"
+    disabled
+>
+    Delete Expense
+</button>
+
+
+    <button
+    class="backButton"
+    onclick="closeYearlyDeleteScreen()"
+>
+    Cancel
+</button>
+
+</section>
 
 
         <!-- Random Expenses -->
@@ -1164,7 +1557,7 @@
 
     </div>
 
-    <script src="script.js?v=5"></script>
+    <script src="script.js?v=6"></script>
 
 </body>
 

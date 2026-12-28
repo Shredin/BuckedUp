@@ -16,6 +16,25 @@ let monthlyExpenseHistory = JSON.parse(
     localStorage.getItem("monthlyExpenseHistory") || "{}"
 );
 
+let yearlyExpenses = JSON.parse(
+    localStorage.getItem("yearlyExpenses") || "[]"
+);
+
+let yearlyExpenseHistory = JSON.parse(
+    localStorage.getItem("yearlyExpenseHistory") || "{}"
+);
+
+let lastProcessedExpenseYear =
+    localStorage.getItem("lastProcessedExpenseYear");
+
+let selectedYearlyExpenseIndex = null;
+
+let yearlyPriceFormYear = null;
+
+let yearlyDeleteFormYear = null;
+
+const MAX_YEARLY_EXPENSES = 20;
+
 let lastProcessedExpenseMonth =
     localStorage.getItem("lastProcessedExpenseMonth");
 
@@ -1959,6 +1978,37 @@ function renameDailyCategory() {
     if (newName === "") return;
 
     category.name = newName;
+    // Update historical allowance names
+
+Object.values(dailyAllowanceHistory).forEach(month => {
+
+    if (month[category.id]) {
+
+        month[category.id].name = newName;
+
+    }
+
+});
+
+
+// Update historical activity names
+
+Object.values(dailyActivity).forEach(day => {
+
+    if (day[category.id]) {
+
+        day[category.id].categoryName = newName;
+
+    }
+
+});
+
+
+// Save updated historical names
+
+saveDailyAllowanceHistory();
+
+saveDailyActivity();
 
     initializeDailyCategoryHistory();
 
@@ -2961,6 +3011,30 @@ function renamePurchaseOption(optionId) {
     if (newName === "") return;
 
     option.name = newName;
+    // Update historical purchase names
+
+Object.values(dailyActivity).forEach(day => {
+
+    const activity = day[category.id];
+
+    if (!activity) return;
+
+    activity.purchases.forEach(purchase => {
+
+        if (purchase.optionId === option.id) {
+
+            purchase.name = newName;
+
+        }
+
+    });
+
+});
+
+
+// Save updated historical purchases
+
+saveDailyActivity();
 
 saveDailyCategories();
 
@@ -3658,6 +3732,11 @@ function checkDailyDateTransition() {
     const monthChanged =
         currentMonth !== lastDailyMonthKey;
 
+        const yearChanged =
+    lastDailyMonthKey !== null &&
+    currentMonth.slice(0, 4) !==
+    lastDailyMonthKey.slice(0, 4);
+
 
     // Nothing has changed
 
@@ -3676,6 +3755,8 @@ function checkDailyDateTransition() {
 
     processMonthlyExpenseTransition();
 
+    processYearlyExpenseTransition();
+
     renderMonthlyExpenses();
 
     if (getSelectedMonthlyExpense()) {
@@ -3683,6 +3764,55 @@ function checkDailyDateTransition() {
         updateMonthlyExpensePrice();
 
     }
+
+    // Refresh yearly expense displays
+
+renderYearlyExpenses();
+
+if (getSelectedYearlyExpense()) {
+
+    updateYearlyExpensePrice();
+
+}
+
+// Protect open yearly management screens
+// when the accounting year changes
+
+if (yearChanged) {
+
+    const yearlyPriceScreen =
+        document.getElementById("yearlyPriceScreen");
+
+    const yearlyDeleteScreen =
+        document.getElementById("yearlyDeleteScreen");
+
+    const priceScreenOpen =
+        yearlyPriceScreen.classList.contains("active");
+
+    const deleteScreenOpen =
+        yearlyDeleteScreen.classList.contains("active");
+
+    if (priceScreenOpen || deleteScreenOpen) {
+
+        if (getSelectedYearlyExpense()) {
+
+            showScreen("yearlyExpenseScreen");
+
+        } else {
+
+            showScreen("yearlyScreen");
+
+        }
+
+        alert(
+            "A new accounting year has begun. " +
+            "Your unfinished changes were not saved. " +
+            "Please reopen the expense management screen."
+        );
+
+    }
+
+}
 
 }
 
@@ -5681,6 +5811,1405 @@ function toggleCalendarMonthlySummary() {
     );
 
     renderCalendarMonthlySummary();
+
+}
+
+/* ========================================
+   YEARLY EXPENSES
+======================================== */
+
+
+
+function saveYearlyExpenses() {
+
+    localStorage.setItem(
+        "yearlyExpenses",
+        JSON.stringify(yearlyExpenses)
+    );
+
+}
+
+
+function saveYearlyExpenseHistory() {
+
+    localStorage.setItem(
+        "yearlyExpenseHistory",
+        JSON.stringify(yearlyExpenseHistory)
+    );
+
+}
+
+
+function getLocalYearKey(date = getAppDate()) {
+
+    return String(date.getFullYear());
+
+}
+
+
+function getYearlyExpenseTotal(
+    yearKey = getLocalYearKey()
+) {
+
+    const expenses = yearlyExpenseHistory[yearKey] || {};
+
+    return Object.values(expenses).reduce(
+        (total, expense) => total + (expense.price ?? 0),
+        0
+    );
+
+}
+
+function createYearlyExpenseSnapshot(yearKey) {
+
+    if (
+        Object.prototype.hasOwnProperty.call(
+            yearlyExpenseHistory,
+            yearKey
+        )
+    ) {
+        return;
+    }
+
+    yearlyExpenseHistory[yearKey] = {};
+
+    yearlyExpenses.forEach(expense => {
+
+        if (expense.price === null) return;
+
+        yearlyExpenseHistory[yearKey][expense.id] = {
+
+            name: expense.name,
+
+            price: expense.price
+
+        };
+
+    });
+
+}
+
+function processYearlyExpenseTransition() {
+
+    const currentYear = getLocalYearKey();
+
+    if (!lastProcessedExpenseYear) {
+
+        createYearlyExpenseSnapshot(currentYear);
+
+        lastProcessedExpenseYear = currentYear;
+
+    } else if (lastProcessedExpenseYear < currentYear) {
+
+        let year = Number(lastProcessedExpenseYear) + 1;
+
+        while (year <= Number(currentYear)) {
+
+            createYearlyExpenseSnapshot(String(year));
+
+            year++;
+
+        }
+
+        lastProcessedExpenseYear = currentYear;
+
+    }
+
+    saveYearlyExpenseHistory();
+
+    localStorage.setItem(
+        "lastProcessedExpenseYear",
+        lastProcessedExpenseYear
+    );
+
+}
+
+function addYearlyExpense() {
+
+    if (yearlyExpenses.length >= MAX_YEARLY_EXPENSES) {
+        return;
+    }
+
+    const input = prompt("Enter a yearly expense name:");
+
+    if (input === null) return;
+
+    const name = input.trim();
+
+    if (name === "") return;
+
+    const expense = {
+        id: crypto.randomUUID(),
+        name: name,
+        price: null
+    };
+
+    yearlyExpenses.push(expense);
+
+    saveYearlyExpenses();
+
+    renderYearlyExpenses();
+
+}
+
+function updateYearlyExpenseCount() {
+
+    const count = yearlyExpenses.length;
+
+    const limitReached = count >= MAX_YEARLY_EXPENSES;
+
+    const counter = document.getElementById(
+        "yearlyExpenseCount"
+    );
+
+    const addButton = document.getElementById(
+        "addYearlyExpenseButton"
+    );
+
+    const message = document.getElementById(
+        "yearlyExpenseLimitMessage"
+    );
+
+    counter.textContent =
+        count + "/" + MAX_YEARLY_EXPENSES;
+
+    counter.classList.toggle(
+        "limitReached",
+        limitReached
+    );
+
+    addButton.disabled = limitReached;
+
+    message.textContent = limitReached
+        ? "Maximum of 20 yearly expenses reached."
+        : "";
+
+}
+
+function getSelectedYearlyExpense() {
+
+    if (selectedYearlyExpenseIndex === null) {
+        return null;
+    }
+
+    return yearlyExpenses[selectedYearlyExpenseIndex] || null;
+
+}
+
+function renameYearlyExpense() {
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return;
+
+    const input = prompt(
+        "Enter a new expense name:",
+        expense.name
+    );
+
+    if (input === null) return;
+
+    const newName = input.trim();
+
+    if (newName === "") return;
+
+    if (newName === expense.name) return;
+
+    expense.name = newName;
+
+    // Update historical expense names
+
+    Object.values(yearlyExpenseHistory).forEach(year => {
+
+        if (year[expense.id]) {
+
+            year[expense.id].name = newName;
+
+        }
+
+    });
+
+    saveYearlyExpenses();
+
+    saveYearlyExpenseHistory();
+
+    renderYearlyExpenses();
+
+    document.getElementById("yearlyExpenseTitle")
+        .textContent = expense.name;
+
+}
+
+function updateYearlyExpensePrice() {
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return;
+
+
+    // Retrieve display elements
+
+    const priceLabel = document.getElementById(
+        "yearlyExpensePriceLabel"
+    );
+
+    const priceDisplay = document.getElementById(
+        "yearlyExpensePrice"
+    );
+
+    const priceButton = document.getElementById(
+        "setYearlyPriceButton"
+    );
+
+    const regularPriceInfo = document.getElementById(
+        "yearlyRegularPriceInfo"
+    );
+
+    const regularPriceAmount = document.getElementById(
+        "yearlyRegularPriceAmount"
+    );
+
+    const effectiveDate = document.getElementById(
+        "yearlyRegularPriceEffectiveDate"
+    );
+
+
+    // Reset display elements
+
+    priceLabel.textContent = "Yearly Cost";
+
+    regularPriceInfo.hidden = true;
+
+    regularPriceAmount.textContent = "";
+
+    effectiveDate.textContent = "";
+
+
+    // Handle unconfigured expenses
+
+    if (expense.price === null) {
+
+        priceDisplay.textContent = "Not set";
+
+        priceButton.textContent = "Set Price";
+
+        return;
+
+    }
+
+
+    // Retrieve current and future years
+
+    const currentYear = getLocalYearKey();
+
+    const nextYear = Number(currentYear) + 1;
+
+
+    // Retrieve the current year's historical cost
+
+    const snapshot =
+        yearlyExpenseHistory[currentYear]?.[expense.id];
+
+    const hasCurrentYearCost = Boolean(snapshot);
+
+    const currentYearPrice = snapshot?.price ?? 0;
+
+    const regularPrice = expense.price;
+
+
+    // Display the current year's accounted cost
+
+    priceDisplay.textContent =
+        formatCurrency(currentYearPrice);
+
+    priceButton.textContent = "Change Price";
+
+
+    // No secondary information is needed
+    // when both costs match
+
+    if (
+        hasCurrentYearCost &&
+        currentYearPrice === regularPrice
+    ) {
+
+        return;
+
+    }
+
+
+    // Display scheduled cost information
+
+    priceLabel.textContent =
+        currentYear + " Cost";
+
+    regularPriceAmount.textContent =
+        "Regular cost: " +
+        formatCurrency(regularPrice) +
+        "/year";
+
+    effectiveDate.textContent =
+        (hasCurrentYearCost ? "Effective " : "Starting ") +
+        nextYear;
+
+    regularPriceInfo.hidden = false;
+
+}
+
+
+function openYearlyExpense(index) {
+
+    const expense = yearlyExpenses[index];
+
+    if (!expense) return;
+
+
+    // Ensure yearly accounting is up to date
+
+    processYearlyExpenseTransition();
+
+
+    // Store the selected expense
+
+    selectedYearlyExpenseIndex = index;
+
+
+    // Populate the expense name
+
+    document.getElementById("yearlyExpenseTitle")
+        .textContent = expense.name;
+
+
+    // Populate current and regular prices
+
+    updateYearlyExpensePrice();
+
+
+    // Open the individual expense screen
+
+    showScreen("yearlyExpenseScreen");
+
+}
+
+function getApplicableYearlyExpensePrice(
+    expenseId,
+    yearKey = getLocalYearKey()
+) {
+
+    return yearlyExpenseHistory[yearKey]?.[expenseId]?.price ?? 0;
+
+}
+
+function updateYearlyPriceForm() {
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return null;
+
+
+    // Form elements
+
+    const input = document.getElementById(
+        "regularYearlyPriceInput"
+    );
+
+    const schedulePanel = document.getElementById(
+        "yearlyPriceSchedulePanel"
+    );
+
+    const previewPanel = document.getElementById(
+        "yearlyPricePreviewPanel"
+    );
+
+    const validationMessage = document.getElementById(
+        "yearlyPriceValidationMessage"
+    );
+
+    const saveButton = document.getElementById(
+        "saveYearlyPriceButton"
+    );
+
+
+    // Reset form state
+
+    input.classList.remove("invalid");
+
+    validationMessage.textContent = "";
+
+    schedulePanel.hidden = true;
+
+    previewPanel.hidden = true;
+
+    saveButton.disabled = true;
+
+
+    // Empty input
+
+    if (input.value.trim() === "") {
+
+        return null;
+
+    }
+
+
+    // Validate price
+
+    const price = parseAllowanceInput(input.value);
+
+    if (
+        price === null ||
+        !Number.isSafeInteger(price) ||
+        price < 0
+    ) {
+
+        input.classList.add("invalid");
+
+        validationMessage.textContent =
+            "Please enter a valid yearly cost.";
+
+        return null;
+
+    }
+
+
+    // Retrieve scheduling selection
+
+    const selectedChoice = document.querySelector(
+        'input[name="yearlyPriceScheduleChoice"]:checked'
+    );
+
+    const scheduleChoice = selectedChoice
+        ? selectedChoice.value
+        : "current";
+
+
+    // Calculate applicable costs
+
+    const currentYear = getLocalYearKey();
+
+    const nextYear = Number(currentYear) + 1;
+
+    const existingCurrentPrice =
+        getApplicableYearlyExpensePrice(
+            expense.id,
+            currentYear
+        );
+
+    const currentYearPrice =
+        scheduleChoice === "current"
+            ? price
+            : existingCurrentPrice;
+
+
+    // Update preview labels
+
+    document.getElementById(
+        "yearlyPricePreviewCurrentYear"
+    ).textContent = currentYear;
+
+    document.getElementById(
+        "yearlyPricePreviewNextYear"
+    ).textContent = nextYear + " onward";
+
+
+    // Update preview amounts
+
+    document.getElementById(
+        "yearlyPricePreviewCurrentAmount"
+    ).textContent = formatCurrency(currentYearPrice);
+
+    document.getElementById(
+        "yearlyPricePreviewNextAmount"
+    ).textContent = formatCurrency(price);
+
+
+    // Display valid form
+
+    schedulePanel.hidden = false;
+
+    previewPanel.hidden = false;
+
+    saveButton.disabled = false;
+
+
+    // Return validated data
+
+    return {
+
+        regularPrice: price,
+
+        currentYearPrice: currentYearPrice,
+
+        scheduleChoice: scheduleChoice
+
+    };
+
+}
+
+function formatYearlyPriceInput() {
+
+    const input = document.getElementById(
+        "regularYearlyPriceInput"
+    );
+
+    const price = parseAllowanceInput(input.value);
+
+    if (
+        price !== null &&
+        Number.isSafeInteger(price) &&
+        price >= 0
+    ) {
+
+        input.value = (price / 100).toFixed(2);
+
+    }
+
+    updateYearlyPriceForm();
+
+}
+
+function openYearlyPriceScreen() {
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return;
+
+    processYearlyExpenseTransition();
+
+    const isFirstPrice = expense.price === null;
+
+    const currentYear = getLocalYearKey();
+
+    const nextYear = Number(currentYear) + 1;
+
+    yearlyPriceFormYear = currentYear;
+
+
+    // Screen heading and expense name
+
+    document.getElementById("yearlyPriceScreenTitle")
+        .textContent = isFirstPrice
+            ? "Set Price"
+            : "Change Price";
+
+    document.getElementById("yearlyPriceExpenseName")
+        .textContent = expense.name;
+
+
+    // Populate the regular price
+
+    const input = document.getElementById(
+        "regularYearlyPriceInput"
+    );
+
+    input.value = isFirstPrice
+        ? ""
+        : (expense.price / 100).toFixed(2);
+
+    input.classList.remove("invalid");
+
+
+    // Scheduling panel heading
+
+    document.getElementById("yearlyPriceScheduleTitle")
+        .textContent = isFirstPrice
+            ? "Apply Yearly Expense"
+            : "Apply Changes";
+
+    document.getElementById("yearlyPriceScheduleDescription")
+        .textContent =
+            "Choose when this yearly cost should take effect.";
+
+
+    // Current year option
+
+    document.getElementById("yearlyPriceCurrentTitle")
+        .textContent = isFirstPrice
+            ? "Include This Year"
+            : "Effective Immediately";
+
+    document.getElementById("yearlyPriceCurrentDescription")
+        .textContent = isFirstPrice
+            ? "Include the full cost in " + currentYear + "."
+            : "Update the accounted cost for " + currentYear + ".";
+
+
+    // Next year option
+
+    document.getElementById("yearlyPriceNextTitle")
+        .textContent = isFirstPrice
+            ? "Start Next Year"
+            : "Effective Next Year";
+
+    document.getElementById("yearlyPriceNextDescription")
+        .textContent = isFirstPrice
+            ? "Begin accounting for this expense in " + nextYear + "."
+            : "Keep the existing " + currentYear +
+              " cost unchanged. Apply the new cost in " +
+              nextYear + ".";
+
+
+    // Default scheduling selection
+
+    const defaultChoice = isFirstPrice
+        ? "current"
+        : "nextYear";
+
+    document.querySelector(
+        'input[name="yearlyPriceScheduleChoice"]' +
+        '[value="' + defaultChoice + '"]'
+    ).checked = true;
+
+
+    // Reset validation and preview
+
+    document.getElementById("yearlyPriceValidationMessage")
+        .textContent = "";
+
+    document.getElementById("yearlyPriceSchedulePanel")
+        .hidden = isFirstPrice;
+
+    document.getElementById("yearlyPricePreviewPanel")
+        .hidden = true;
+
+    document.getElementById("saveYearlyPriceButton")
+        .disabled = true;
+
+
+    // Open screen
+
+    showScreen("yearlyPriceScreen");
+
+    updateYearlyPriceForm();
+
+}
+
+function closeYearlyPriceScreen() {
+
+    if (!getSelectedYearlyExpense()) {
+
+        showScreen("yearlyScreen");
+
+        return;
+
+    }
+
+    openYearlyExpense(selectedYearlyExpenseIndex);
+
+}
+
+function validateYearlyManagementYear(formYear) {
+
+    const currentYear = getLocalYearKey();
+
+    if (formYear === currentYear) {
+
+        return true;
+
+    }
+
+
+    // Process any outstanding yearly transition
+
+    processYearlyExpenseTransition();
+
+
+    // Refresh the yearly expense displays
+
+    renderYearlyExpenses();
+
+
+    // Return to the appropriate expense screen
+
+    if (getSelectedYearlyExpense()) {
+
+        updateYearlyExpensePrice();
+
+        showScreen("yearlyExpenseScreen");
+
+    } else {
+
+        showScreen("yearlyScreen");
+
+    }
+
+
+    // Notify the user
+
+    alert(
+        "The accounting year has changed. " +
+        "Your unfinished changes were not saved. " +
+        "Please reopen the expense management screen."
+    );
+
+    return false;
+
+}
+
+function saveYearlyPriceChanges() {
+
+    if (!validateYearlyManagementYear(yearlyPriceFormYear)) {
+
+    return;
+
+}
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return;
+
+
+    // Ensure yearly accounting is up to date
+
+    processYearlyExpenseTransition();
+
+
+    // Retrieve validated price information
+
+    const priceData = updateYearlyPriceForm();
+
+    if (!priceData) return;
+
+
+    const currentYear = getLocalYearKey();
+
+
+    // Ensure the current year's snapshot exists
+
+    if (!yearlyExpenseHistory[currentYear]) {
+
+        createYearlyExpenseSnapshot(currentYear);
+
+    }
+
+
+    // Apply changes to the current year if selected
+
+    if (priceData.scheduleChoice === "current") {
+
+        yearlyExpenseHistory[currentYear][expense.id] = {
+
+            name: expense.name,
+
+            price: priceData.regularPrice
+
+        };
+
+    }
+
+
+    // Update the regular yearly price
+
+    expense.price = priceData.regularPrice;
+
+
+    // Save permanent data
+
+    saveYearlyExpenses();
+
+    saveYearlyExpenseHistory();
+
+
+    // Refresh the expense list
+
+    renderYearlyExpenses();
+
+
+    // Return to the individual expense screen
+
+    closeYearlyPriceScreen();
+
+}
+
+function updateYearlyDeleteForm() {
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return null;
+
+
+    // Retrieve the current year's historical record
+
+    const currentYear = getLocalYearKey();
+
+    const snapshot =
+        yearlyExpenseHistory[currentYear]?.[expense.id];
+
+    const hasCurrentYearCost = Boolean(snapshot);
+
+    const currentYearPrice = snapshot?.price ?? 0;
+
+
+    // Retrieve the selected deletion option
+
+    const selectedChoice = document.querySelector(
+        'input[name="yearlyDeleteChoice"]:checked'
+    );
+
+    const deletionChoice = selectedChoice
+        ? selectedChoice.value
+        : "keep";
+
+
+    // Determine whether to retain the historical record
+
+    const keepCurrentYear =
+        hasCurrentYearCost &&
+        deletionChoice === "keep";
+
+
+    // Calculate the preview amount
+
+    const previewCurrentPrice = keepCurrentYear
+        ? currentYearPrice
+        : 0;
+
+
+    // Update the current-year preview
+
+    const currentPreview = document.getElementById(
+        "yearlyDeletePreviewCurrentAmount"
+    );
+
+    currentPreview.textContent =
+        formatCurrency(previewCurrentPrice);
+
+    currentPreview.style.color = keepCurrentYear
+        ? "#ffffff"
+        : "#22c55e";
+
+
+    // Future costs are always removed
+
+    document.getElementById("yearlyDeletePreviewNextAmount")
+        .textContent = formatCurrency(0);
+
+
+    // Return deletion information
+
+    return {
+
+        keepCurrentYear: keepCurrentYear,
+
+        currentYearPrice: previewCurrentPrice
+
+    };
+
+}
+
+function openYearlyDeleteScreen() {
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return;
+
+
+    // Ensure yearly accounting is up to date
+
+    processYearlyExpenseTransition();
+
+
+    // Retrieve current and future years
+
+    const currentYear = getLocalYearKey();
+
+    const nextYear = Number(currentYear) + 1;
+
+    yearlyDeleteFormYear = currentYear;
+
+
+    // Retrieve the current year's historical record
+
+    const snapshot =
+        yearlyExpenseHistory[currentYear]?.[expense.id];
+
+    const hasCurrentYearCost = Boolean(snapshot);
+
+    const currentYearPrice = snapshot?.price ?? 0;
+
+
+    // Populate expense name
+
+    document.getElementById("yearlyDeleteExpenseName")
+        .textContent = expense.name;
+
+
+    // Populate current year's cost
+
+    document.getElementById("yearlyDeleteCurrentCost")
+        .textContent = hasCurrentYearCost
+            ? formatCurrency(currentYearPrice)
+            : expense.price === null
+                ? "Not set"
+                : "Not included";
+
+
+    // Populate regular yearly cost
+
+    document.getElementById("yearlyDeleteRegularCost")
+        .textContent = expense.price === null
+            ? ""
+            : "Regular cost: " +
+              formatCurrency(expense.price) +
+              "/year";
+
+
+    // Display scheduling options only when applicable
+
+    document.getElementById("yearlyDeleteSchedulePanel")
+        .hidden = !hasCurrentYearCost;
+
+
+    // Populate scheduling descriptions
+
+    document.getElementById("yearlyDeleteKeepDescription")
+        .textContent =
+            "Retain the accounted cost for " +
+            currentYear +
+            ", but remove this expense from future years.";
+
+    document.getElementById("yearlyDeleteRemoveDescription")
+        .textContent =
+            "Remove the accounted cost for " +
+            currentYear +
+            " and all future years.";
+
+
+    // Reset the default deletion choice
+
+    document.querySelector(
+        'input[name="yearlyDeleteChoice"][value="keep"]'
+    ).checked = true;
+
+
+    // Populate deletion preview labels
+
+    document.getElementById("yearlyDeletePreviewCurrentYear")
+        .textContent = currentYear;
+
+    document.getElementById("yearlyDeletePreviewNextYear")
+        .textContent = nextYear + " onward";
+
+
+    // Populate default deletion preview
+
+    const currentPreview = document.getElementById(
+        "yearlyDeletePreviewCurrentAmount"
+    );
+
+    currentPreview.textContent =
+        formatCurrency(currentYearPrice);
+
+    currentPreview.style.color = hasCurrentYearCost
+        ? "#ffffff"
+        : "#22c55e";
+
+    document.getElementById("yearlyDeletePreviewNextAmount")
+        .textContent = formatCurrency(0);
+
+
+    // Enable the confirmation button
+
+    document.getElementById("confirmYearlyDeleteButton")
+        .disabled = false;
+
+
+    // Open deletion screen
+
+    showScreen("yearlyDeleteScreen");
+
+    updateYearlyDeleteForm();
+
+}
+
+function closeYearlyDeleteScreen() {
+
+    if (!getSelectedYearlyExpense()) {
+
+        showScreen("yearlyScreen");
+
+        return;
+
+    }
+
+    openYearlyExpense(selectedYearlyExpenseIndex);
+
+    
+
+}
+
+function confirmYearlyExpenseDeletion() {
+
+    if (!validateYearlyManagementYear(yearlyDeleteFormYear)) {
+
+    return;
+
+}
+
+    const expense = getSelectedYearlyExpense();
+
+    if (!expense) return;
+
+
+    // Ensure yearly accounting is up to date
+
+    processYearlyExpenseTransition();
+
+
+    // Retrieve the selected deletion behaviour
+
+    const deletionData = updateYearlyDeleteForm();
+
+    if (!deletionData) return;
+
+
+    const currentYear = getLocalYearKey();
+
+
+    // Remove the current year's cost if requested
+
+    if (!deletionData.keepCurrentYear) {
+
+        if (yearlyExpenseHistory[currentYear]) {
+
+            delete yearlyExpenseHistory[currentYear][expense.id];
+
+        }
+
+    }
+
+
+    // Remove the expense from the active list
+
+    yearlyExpenses.splice(
+        selectedYearlyExpenseIndex,
+        1
+    );
+
+
+    // Clear the selected expense
+
+    selectedYearlyExpenseIndex = null;
+
+
+    // Save permanent data
+
+    saveYearlyExpenses();
+
+    saveYearlyExpenseHistory();
+
+
+    // Refresh the Yearly Expenses list
+
+    renderYearlyExpenses();
+
+
+    // Return to the Yearly Expenses screen
+
+    showScreen("yearlyScreen");
+
+}
+
+function getDeletedYearlyExpenseTotal(
+    yearKey = getLocalYearKey()
+) {
+
+    // Retrieve the requested year's historical records
+
+    const snapshot =
+        yearlyExpenseHistory[yearKey] || {};
+
+
+    // Create a set of all active expense IDs
+
+    const activeExpenseIds = new Set(
+
+        yearlyExpenses.map(
+            expense => expense.id
+        )
+
+    );
+
+
+    // Calculate costs belonging to deleted expenses
+
+    return Object.entries(snapshot).reduce(
+
+        (total, [expenseId, expense]) => {
+
+            if (!activeExpenseIds.has(expenseId)) {
+
+                return total + (expense.price ?? 0);
+
+            }
+
+            return total;
+
+        },
+
+        0
+
+    );
+
+}
+
+function getRegularYearlyExpenseTotal() {
+
+    return yearlyExpenses.reduce(
+
+        (total, expense) =>
+            total + (expense.price ?? 0),
+
+        0
+
+    );
+
+}
+
+function updateYearlyTotal() {
+
+    // Retrieve current and future years
+
+    const currentYear = getLocalYearKey();
+
+    const nextYear = Number(currentYear) + 1;
+
+
+    // Calculate both yearly totals
+
+    const currentYearTotal =
+        getYearlyExpenseTotal(currentYear);
+
+    const regularYearlyTotal =
+        getRegularYearlyExpenseTotal();
+
+
+    // Retrieve display elements
+
+    const totalLabel = document.getElementById(
+        "yearlyTotalLabel"
+    );
+
+    const totalDisplay = document.getElementById(
+        "yearlyTotal"
+    );
+
+    const totalFrequency = document.getElementById(
+        "yearlyTotalFrequency"
+    );
+
+    const regularTotalInfo = document.getElementById(
+        "yearlyRegularTotalInfo"
+    );
+
+    const regularTotalAmount = document.getElementById(
+        "yearlyRegularTotalAmount"
+    );
+
+    const effectiveDate = document.getElementById(
+        "yearlyRegularTotalEffectiveDate"
+    );
+
+
+    // Reset the display to its default state
+
+    totalLabel.textContent = "Total Yearly Cost";
+
+    totalDisplay.textContent =
+        formatCurrency(currentYearTotal);
+
+    totalFrequency.hidden = false;
+
+    regularTotalInfo.hidden = true;
+
+    regularTotalAmount.textContent = "";
+
+    effectiveDate.textContent = "";
+
+    // Retrieve retained deleted expense costs
+
+const deletedExpenseTotal =
+    getDeletedYearlyExpenseTotal(currentYear);
+
+
+// Retrieve the deleted expense indicator
+
+const deletedCostInfo = document.getElementById(
+    "yearlyDeletedCostInfo"
+);
+
+
+// Reset the indicator
+
+deletedCostInfo.hidden = true;
+
+deletedCostInfo.textContent = "";
+
+
+// Display retained deleted costs when applicable
+
+if (deletedExpenseTotal > 0) {
+
+    deletedCostInfo.textContent =
+        "Includes " +
+        formatCurrency(deletedExpenseTotal) +
+        " from deleted expenses";
+
+    deletedCostInfo.hidden = false;
+
+}
+
+
+    // No secondary total is needed when totals match
+
+    if (currentYearTotal === regularYearlyTotal) {
+
+        return;
+
+    }
+
+
+    // Display the current year's total
+
+    totalLabel.textContent =
+        currentYear + " Total";
+
+    totalFrequency.hidden = true;
+
+
+    // Display the regular yearly total
+
+    regularTotalAmount.textContent =
+        formatCurrency(regularYearlyTotal);
+
+    effectiveDate.textContent =
+        nextYear + " onward";
+
+    regularTotalInfo.hidden = false;
+
+}
+
+
+function renderYearlyExpenses() {
+
+    const list = document.getElementById(
+        "yearlyExpenseList"
+    );
+
+    list.innerHTML = "";
+
+
+    // Retrieve current and future years
+
+    const currentYear = getLocalYearKey();
+
+    const nextYear = Number(currentYear) + 1;
+
+
+    yearlyExpenses.forEach((expense, index) => {
+
+
+        // Retrieve the current year's accounted cost
+
+        const snapshot =
+            yearlyExpenseHistory[currentYear]?.[expense.id];
+
+        const hasCurrentYearCost = Boolean(snapshot);
+
+        const currentYearPrice = snapshot?.price ?? 0;
+
+
+        // Create expense button
+
+        const button = document.createElement("button");
+
+        button.className =
+            "expenseButton monthlyExpenseButton";
+
+
+        // Create main expense row
+
+        const mainRow = document.createElement("div");
+
+        mainRow.className = "monthlyExpenseMainRow";
+
+
+        // Expense name
+
+        const name = document.createElement("span");
+
+        name.className = "monthlyExpenseName";
+
+        name.textContent = expense.name;
+
+
+        // Current year's cost
+
+        const price = document.createElement("span");
+
+        price.className = "monthlyExpensePrice";
+
+        price.textContent = expense.price === null
+            ? "Not set"
+            : formatCurrency(currentYearPrice);
+
+
+        // Assemble main row
+
+        mainRow.appendChild(name);
+
+        mainRow.appendChild(price);
+
+        button.appendChild(mainRow);
+
+
+        // Display scheduled price information
+
+        if (
+            expense.price !== null &&
+            (
+                !hasCurrentYearCost ||
+                currentYearPrice !== expense.price
+            )
+        ) {
+
+            const scheduledInfo =
+                document.createElement("div");
+
+            scheduledInfo.className =
+                "monthlyExpenseScheduledInfo";
+
+            scheduledInfo.textContent =
+                formatCurrency(expense.price) +
+                " starting " +
+                nextYear;
+
+            button.appendChild(scheduledInfo);
+
+        }
+
+
+        // Connect individual expense navigation
+
+        button.addEventListener("click", () => {
+
+            openYearlyExpense(index);
+
+        });
+
+
+        // Add expense to the list
+
+        list.appendChild(button);
+
+    });
+
+
+    // Update expense counter
+
+    updateYearlyExpenseCount();
+
+    updateYearlyTotal();
 
 }
 
