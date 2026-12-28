@@ -72,6 +72,16 @@ let calendarMonthlySummaryExpanded = false;
 
 let calendarMonthlySSBExpanded = false;
 
+let calendarYearlySummaryExpanded = false;
+
+let calendarYearlyDailyExpanded = false;
+
+let calendarYearlySSBExpanded = false;
+
+let calendarYearlyExpensesExpanded = false;
+
+let selectedCalendarYear = null;
+
 let dailyCategoryHistory = JSON.parse(
     localStorage.getItem("dailyCategoryHistory") || "{}"
 );
@@ -3757,6 +3767,20 @@ function checkDailyDateTransition() {
 
     processYearlyExpenseTransition();
 
+    // Update the Yearly Summary selection
+
+if (yearChanged) {
+
+    updateCalendarYearSelection(
+
+        lastDailyMonthKey.slice(0, 4),
+
+        currentMonth.slice(0, 4)
+
+    );
+
+}
+
     renderMonthlyExpenses();
 
     if (getSelectedMonthlyExpense()) {
@@ -4233,9 +4257,12 @@ button.appendChild(dayNumber);
         grid.appendChild(button);
     }
 
-    renderCalendarMonthlySummary();
+        renderCalendarMonthlySummary();
+
+    renderCalendarYearlySummary();
 
 }
+
 
 function changeCalendarMonth(direction) {
 
@@ -5163,6 +5190,1330 @@ categories.push({
 
 }
 
+function getCalendarYearlyAllowanceData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentYear = getLocalYearKey();
+
+    const currentMonth = getLocalMonthKey();
+
+    const categoryMap = new Map();
+
+
+    // Create or retrieve a category summary
+
+    function getCategorySummary(categoryId, name) {
+
+        if (!categoryMap.has(categoryId)) {
+
+            categoryMap.set(categoryId, {
+
+                id: categoryId,
+
+                name: name,
+
+                recordedAllowance: 0,
+
+                projectedAllowance: 0,
+
+                totalAllowance: 0,
+
+                recordedMonths: 0,
+
+                projectedMonths: 0,
+
+                hasMissingAllowance: false,
+
+                isDeleted: !dailyCategories.some(
+                    category => category.id === categoryId
+                )
+
+            });
+
+        }
+
+        return categoryMap.get(categoryId);
+
+    }
+
+
+    // Process historical and current-month allowances
+
+    Object.entries(dailyAllowanceHistory).forEach(
+        ([monthKey, allowances]) => {
+
+            if (!monthKey.startsWith(yearKey + "-")) {
+
+                return;
+
+            }
+
+            if (monthKey > currentMonth) {
+
+                return;
+
+            }
+
+            Object.entries(allowances).forEach(
+                ([categoryId, snapshot]) => {
+
+                    const category = getCategorySummary(
+                        categoryId,
+                        snapshot.name
+                    );
+
+                    if (snapshot.allowance == null) {
+
+                        category.hasMissingAllowance = true;
+
+                        return;
+
+                    }
+
+                    category.recordedAllowance +=
+                        snapshot.allowance;
+
+                    category.recordedMonths++;
+
+                }
+            );
+
+        }
+    );
+
+
+    // Project remaining months of the current year
+
+    if (yearKey === currentYear) {
+
+        const currentMonthNumber =
+            Number(currentMonth.slice(5, 7));
+
+        const remainingMonths =
+            12 - currentMonthNumber;
+
+
+        dailyCategories.forEach(activeCategory => {
+
+            const category = getCategorySummary(
+                activeCategory.id,
+                activeCategory.name
+            );
+
+            category.name = activeCategory.name;
+
+
+            if (activeCategory.monthlyAllowance == null) {
+
+                category.hasMissingAllowance = true;
+
+                return;
+
+            }
+
+
+            category.projectedAllowance =
+                activeCategory.monthlyAllowance *
+                remainingMonths;
+
+            category.projectedMonths =
+                remainingMonths;
+
+        });
+
+    }
+
+
+    // Calculate individual annual totals
+
+    const categories = Array.from(
+        categoryMap.values()
+    );
+
+
+    categories.forEach(category => {
+
+        category.totalAllowance =
+            category.recordedAllowance +
+            category.projectedAllowance;
+
+    });
+
+
+    // Calculate combined annual totals
+
+    const recordedAllowance = categories.reduce(
+        (total, category) =>
+            total + category.recordedAllowance,
+        0
+    );
+
+
+    const projectedAllowance = categories.reduce(
+        (total, category) =>
+            total + category.projectedAllowance,
+        0
+    );
+
+
+    const hasMissingAllowances = categories.some(
+        category => category.hasMissingAllowance
+    );
+
+
+    return {
+
+        year: yearKey,
+
+        categories: categories,
+
+        recordedAllowance: recordedAllowance,
+
+        projectedAllowance: projectedAllowance,
+
+        totalAllowance:
+            recordedAllowance + projectedAllowance,
+
+        hasMissingAllowances: hasMissingAllowances
+
+    };
+
+}
+
+function getCalendarYearlySpendingData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentDate = getLocalDateKey();
+
+    const categoryMap = new Map();
+
+
+    // Identify categories with recorded activity
+
+    Object.entries(dailyActivity).forEach(
+        ([dateKey, activities]) => {
+
+            if (!dateKey.startsWith(yearKey + "-")) {
+
+                return;
+
+            }
+
+            // Exclude future activity
+
+            if (dateKey > currentDate) {
+
+                return;
+
+            }
+
+
+            Object.entries(activities).forEach(
+                ([categoryId, activity]) => {
+
+                    if (!categoryMap.has(categoryId)) {
+
+                        const currentCategory =
+                            dailyCategories.find(
+                                category =>
+                                    category.id === categoryId
+                            );
+
+                        const history =
+                            dailyCategoryHistory[categoryId];
+
+                        const name =
+                            currentCategory?.name ||
+                            history?.name ||
+                            activity.categoryName ||
+                            "Unknown Category";
+
+
+                        categoryMap.set(categoryId, {
+
+                            id: categoryId,
+
+                            name: name,
+
+                            spent: 0,
+
+                            purchaseCount: 0,
+
+                            isDeleted: !currentCategory
+
+                        });
+
+                    }
+
+
+                    const category =
+                        categoryMap.get(categoryId);
+
+                    const purchases =
+                        activity.purchases || [];
+
+
+                    purchases.forEach(purchase => {
+
+                        category.spent +=
+                            purchase.price ?? 0;
+
+                        category.purchaseCount++;
+
+                    });
+
+                }
+            );
+
+        }
+    );
+
+
+    // Build category summaries
+
+    const categories = Array.from(
+        categoryMap.values()
+    );
+
+
+    // Calculate total annual spending
+
+    const totalSpent = categories.reduce(
+        (total, category) =>
+            total + category.spent,
+        0
+    );
+
+
+    // Calculate total purchases
+
+    const purchaseCount = categories.reduce(
+        (total, category) =>
+            total + category.purchaseCount,
+        0
+    );
+
+
+    return {
+
+        year: yearKey,
+
+        categories: categories,
+
+        totalSpent: totalSpent,
+
+        purchaseCount: purchaseCount
+
+    };
+
+}
+
+function getCalendarYearlyDailyData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+
+    // Retrieve annual accounting data
+
+    const allowanceData =
+        getCalendarYearlyAllowanceData(yearKey);
+
+    const spendingData =
+        getCalendarYearlySpendingData(yearKey);
+
+
+    // Combine all category IDs
+
+    const categoryIds = new Set([
+
+        ...allowanceData.categories.map(
+            category => category.id
+        ),
+
+        ...spendingData.categories.map(
+            category => category.id
+        )
+
+    ]);
+
+
+    const categories = [];
+
+
+    // Build combined category summaries
+
+    categoryIds.forEach(categoryId => {
+
+        const allowanceCategory =
+            allowanceData.categories.find(
+                category => category.id === categoryId
+            );
+
+        const spendingCategory =
+            spendingData.categories.find(
+                category => category.id === categoryId
+            );
+
+
+        const name =
+            allowanceCategory?.name ||
+            spendingCategory?.name ||
+            "Unknown Category";
+
+
+        const recordedAllowance =
+            allowanceCategory?.recordedAllowance ?? 0;
+
+        const projectedAllowance =
+            allowanceCategory?.projectedAllowance ?? 0;
+
+        const totalAllowance =
+            recordedAllowance + projectedAllowance;
+
+        const spent =
+            spendingCategory?.spent ?? 0;
+
+        const purchaseCount =
+            spendingCategory?.purchaseCount ?? 0;
+
+
+        // Distinguish zero from missing allowances
+
+        const hasConfiguredAllowance = Boolean(
+
+            allowanceCategory && (
+
+                allowanceCategory.recordedMonths > 0 ||
+
+                allowanceCategory.projectedMonths > 0
+
+            )
+
+        );
+
+
+        const hasMissingAllowance =
+            !hasConfiguredAllowance ||
+            Boolean(
+                allowanceCategory?.hasMissingAllowance
+            );
+
+
+        // Calculate remaining allowance
+
+        const remaining = hasConfiguredAllowance
+
+            ? totalAllowance - spent
+
+            : null;
+
+
+        // Calculate percentage used
+
+        const percentageUsed = totalAllowance > 0
+
+            ? (spent / totalAllowance) * 100
+
+            : null;
+
+
+        const isOverspent =
+            hasConfiguredAllowance &&
+            spent > totalAllowance;
+
+
+        const isDeleted = !dailyCategories.some(
+            category => category.id === categoryId
+        );
+
+
+        categories.push({
+
+            id: categoryId,
+
+            name: name,
+
+            recordedAllowance: recordedAllowance,
+
+            projectedAllowance: projectedAllowance,
+
+            totalAllowance: totalAllowance,
+
+            spent: spent,
+
+            remaining: remaining,
+
+            percentageUsed: percentageUsed,
+
+            purchaseCount: purchaseCount,
+
+            hasConfiguredAllowance:
+                hasConfiguredAllowance,
+
+            hasMissingAllowance:
+                hasMissingAllowance,
+
+            isOverspent: isOverspent,
+
+            isDeleted: isDeleted
+
+        });
+
+    });
+
+
+    // Calculate overall annual totals
+
+    const totalAllowance =
+        allowanceData.totalAllowance;
+
+    const totalSpent =
+        spendingData.totalSpent;
+
+    const totalRemaining =
+        totalAllowance - totalSpent;
+
+
+    const percentageUsed = totalAllowance > 0
+
+        ? (totalSpent / totalAllowance) * 100
+
+        : null;
+
+
+    const hasMissingAllowances = categories.some(
+        category => category.hasMissingAllowance
+    );
+
+
+    return {
+
+        year: yearKey,
+
+        categories: categories,
+
+        recordedAllowance:
+            allowanceData.recordedAllowance,
+
+        projectedAllowance:
+            allowanceData.projectedAllowance,
+
+        totalAllowance: totalAllowance,
+
+        totalSpent: totalSpent,
+
+        totalRemaining: totalRemaining,
+
+        percentageUsed: percentageUsed,
+
+        purchaseCount:
+            spendingData.purchaseCount,
+
+        hasMissingAllowances:
+            hasMissingAllowances,
+
+        isOverspent:
+            totalSpent > totalAllowance
+
+    };
+
+}
+
+function getCalendarYearlySSBData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentYear = getLocalYearKey();
+
+    const currentMonth = getLocalMonthKey();
+
+    const expenseMap = new Map();
+
+
+    // Create or retrieve an expense summary
+
+    function getExpenseSummary(expenseId, name) {
+
+        if (!expenseMap.has(expenseId)) {
+
+            expenseMap.set(expenseId, {
+
+                id: expenseId,
+
+                name: name,
+
+                accountedCost: 0,
+
+                projectedCost: 0,
+
+                totalCost: 0,
+
+                accountedMonths: 0,
+
+                projectedMonths: 0,
+
+                hasConfiguredPrice: false,
+
+                isDeleted: !monthlyExpenses.some(
+                    expense => expense.id === expenseId
+                )
+
+            });
+
+        }
+
+        return expenseMap.get(expenseId);
+
+    }
+
+
+    // Process historical and current-month costs
+
+    Object.entries(monthlyExpenseHistory).forEach(
+        ([monthKey, expenses]) => {
+
+            if (!monthKey.startsWith(yearKey + "-")) {
+
+                return;
+
+            }
+
+            if (monthKey > currentMonth) {
+
+                return;
+
+            }
+
+
+            Object.entries(expenses).forEach(
+                ([expenseId, snapshot]) => {
+
+                    const expense = getExpenseSummary(
+                        expenseId,
+                        snapshot.name
+                    );
+
+                    if (snapshot.price == null) {
+
+                        return;
+
+                    }
+
+                    expense.accountedCost +=
+                        snapshot.price;
+
+                    expense.accountedMonths++;
+
+                    expense.hasConfiguredPrice = true;
+
+                }
+            );
+
+        }
+    );
+
+
+    // Project remaining months of the current year
+
+    if (yearKey === currentYear) {
+
+        const currentMonthNumber =
+            Number(currentMonth.slice(5, 7));
+
+        const remainingMonths =
+            12 - currentMonthNumber;
+
+
+        monthlyExpenses.forEach(activeExpense => {
+
+            const expense = getExpenseSummary(
+                activeExpense.id,
+                activeExpense.name
+            );
+
+            expense.name = activeExpense.name;
+
+
+            if (activeExpense.price == null) {
+
+                return;
+
+            }
+
+
+            expense.hasConfiguredPrice = true;
+
+            expense.projectedCost =
+                activeExpense.price * remainingMonths;
+
+            expense.projectedMonths =
+                remainingMonths;
+
+        });
+
+    }
+
+
+    // Build individual expense summaries
+
+    const expenses = Array.from(
+        expenseMap.values()
+    );
+
+
+    expenses.forEach(expense => {
+
+        expense.totalCost =
+            expense.accountedCost +
+            expense.projectedCost;
+
+    });
+
+
+    // Calculate annual totals
+
+    const accountedCost = expenses.reduce(
+        (total, expense) =>
+            total + expense.accountedCost,
+        0
+    );
+
+
+    const projectedCost = expenses.reduce(
+        (total, expense) =>
+            total + expense.projectedCost,
+        0
+    );
+
+
+    const deletedCost = expenses.reduce(
+        (total, expense) => {
+
+            if (expense.isDeleted) {
+
+                return total + expense.accountedCost;
+
+            }
+
+            return total;
+
+        },
+        0
+    );
+
+
+    const hasMissingPrices = expenses.some(
+        expense => !expense.hasConfiguredPrice
+    );
+
+
+    return {
+
+        year: yearKey,
+
+        expenses: expenses,
+
+        accountedCost: accountedCost,
+
+        projectedCost: projectedCost,
+
+        totalCost:
+            accountedCost + projectedCost,
+
+        deletedCost: deletedCost,
+
+        expenseCount: expenses.length,
+
+        hasMissingPrices: hasMissingPrices
+
+    };
+
+}
+
+function getCalendarYearlyExpenseData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentYear = getLocalYearKey();
+
+    const snapshot =
+        yearlyExpenseHistory[yearKey] || {};
+
+    const expenseMap = new Map();
+
+
+    // Process accounted yearly expenses
+
+    if (yearKey <= currentYear) {
+
+        Object.entries(snapshot).forEach(
+            ([expenseId, expense]) => {
+
+                expenseMap.set(expenseId, {
+
+                    id: expenseId,
+
+                    name: expense.name,
+
+                    accountedCost:
+                        expense.price ?? 0,
+
+                    hasAccountedCost:
+                        expense.price != null,
+
+                    hasConfiguredPrice:
+                        expense.price != null,
+
+                    isScheduled: false,
+
+                    isDeleted: !yearlyExpenses.some(
+                        activeExpense =>
+                            activeExpense.id === expenseId
+                    )
+
+                });
+
+            }
+        );
+
+    }
+
+
+    // Include active expenses for the current year
+
+    if (yearKey === currentYear) {
+
+        yearlyExpenses.forEach(activeExpense => {
+
+            const existingExpense =
+                expenseMap.get(activeExpense.id);
+
+
+            if (existingExpense) {
+
+                existingExpense.name =
+                    activeExpense.name;
+
+                return;
+
+            }
+
+
+            expenseMap.set(activeExpense.id, {
+
+                id: activeExpense.id,
+
+                name: activeExpense.name,
+
+                accountedCost: 0,
+
+                hasAccountedCost: false,
+
+                hasConfiguredPrice:
+                    activeExpense.price != null,
+
+                isScheduled:
+                    activeExpense.price != null,
+
+                isDeleted: false
+
+            });
+
+        });
+
+    }
+
+
+    // Build individual expense summaries
+
+    const expenses = Array.from(
+        expenseMap.values()
+    );
+
+
+    // Calculate total accounted cost
+
+    const accountedCost = expenses.reduce(
+        (total, expense) =>
+            total + expense.accountedCost,
+        0
+    );
+
+
+    // Calculate retained deleted expense costs
+
+    const deletedCost = expenses.reduce(
+        (total, expense) => {
+
+            if (expense.isDeleted) {
+
+                return total + expense.accountedCost;
+
+            }
+
+            return total;
+
+        },
+        0
+    );
+
+
+    const hasMissingPrices = expenses.some(
+        expense => !expense.hasConfiguredPrice
+    );
+
+
+    return {
+
+        year: yearKey,
+
+        expenses: expenses,
+
+        accountedCost: accountedCost,
+
+        projectedCost: 0,
+
+        totalCost: accountedCost,
+
+        deletedCost: deletedCost,
+
+        expenseCount: expenses.length,
+
+        hasMissingPrices: hasMissingPrices
+
+    };
+
+}
+
+function getCalendarYearlySummaryData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentYear = getLocalYearKey();
+
+
+    // Retrieve all three accounting systems
+
+    const daily =
+        getCalendarYearlyDailyData(yearKey);
+
+    const ssb =
+        getCalendarYearlySSBData(yearKey);
+
+    const yearly =
+        getCalendarYearlyExpenseData(yearKey);
+
+
+    // Calculate projected annual budget and expenses
+
+    const projectedAnnualBudget =
+
+        daily.totalAllowance +
+
+        ssb.totalCost +
+
+        yearly.totalCost;
+
+
+    // Calculate total accounted spending
+
+    const totalAccountedSpending =
+
+        daily.totalSpent +
+
+        ssb.accountedCost +
+
+        yearly.accountedCost;
+
+
+    // Calculate total recorded budget and expenses
+
+    const recordedAnnualBudget =
+
+        daily.recordedAllowance +
+
+        ssb.accountedCost +
+
+        yearly.accountedCost;
+
+
+    // Calculate future projected budget and expenses
+
+    const futureProjectedBudget =
+
+        daily.projectedAllowance +
+
+        ssb.projectedCost;
+
+
+    // Identify incomplete accounting information
+
+    const hasMissingValues =
+
+        daily.hasMissingAllowances ||
+
+        ssb.hasMissingPrices ||
+
+        yearly.hasMissingPrices;
+
+
+    // Determine whether the year contains records
+
+    const hasRecords =
+
+        daily.categories.length > 0 ||
+
+        ssb.expenses.length > 0 ||
+
+        yearly.expenses.length > 0;
+
+
+    // Return the complete annual summary
+
+    return {
+
+        year: yearKey,
+
+        isCurrentYear:
+            yearKey === currentYear,
+
+        isHistoricalYear:
+            yearKey < currentYear,
+
+        isFutureYear:
+            yearKey > currentYear,
+
+        daily: daily,
+
+        ssb: ssb,
+
+        yearly: yearly,
+
+        projectedAnnualBudget:
+            projectedAnnualBudget,
+
+        totalAccountedSpending:
+            totalAccountedSpending,
+
+        recordedAnnualBudget:
+            recordedAnnualBudget,
+
+        futureProjectedBudget:
+            futureProjectedBudget,
+
+        hasMissingValues:
+            hasMissingValues,
+
+        hasRecords:
+            hasRecords
+
+    };
+
+}
+
+function getCalendarAvailableYears() {
+
+    const currentYear =
+        Number(getLocalYearKey());
+
+
+    const recordedYears =
+        new Set([currentYear]);
+
+
+    // Daily allowance history
+
+    Object.keys(dailyAllowanceHistory)
+        .forEach(monthKey => {
+
+            recordedYears.add(
+                Number(monthKey.slice(0, 4))
+            );
+
+        });
+
+
+    // Daily spending and activity history
+
+    Object.keys(dailyActivity)
+        .forEach(dateKey => {
+
+            recordedYears.add(
+                Number(dateKey.slice(0, 4))
+            );
+
+        });
+
+
+    // Monthly expense history
+
+    Object.keys(monthlyExpenseHistory)
+        .forEach(monthKey => {
+
+            recordedYears.add(
+                Number(monthKey.slice(0, 4))
+            );
+
+        });
+
+
+    // Yearly expense history
+
+    Object.keys(yearlyExpenseHistory)
+        .forEach(yearKey => {
+
+            recordedYears.add(
+                Number(yearKey)
+            );
+
+        });
+
+
+    // Exclude invalid and future years
+
+    const validYears =
+        Array.from(recordedYears).filter(year =>
+
+            Number.isInteger(year) &&
+            year >= 1000 &&
+            year <= currentYear
+
+        );
+
+
+    const earliestYear =
+        Math.min(...validYears);
+
+
+    // Include every accounting year in the range
+
+    const availableYears = [];
+
+
+    for (
+        let year = earliestYear;
+        year <= currentYear;
+        year++
+    ) {
+
+        availableYears.push(String(year));
+
+    }
+
+
+    return availableYears;
+
+}
+
+function getCalendarYearBounds() {
+
+    const availableYears =
+        getCalendarAvailableYears();
+
+
+    return {
+
+        earliestYear:
+            availableYears[0],
+
+        latestYear:
+            availableYears[
+                availableYears.length - 1
+            ],
+
+        availableYears:
+            availableYears
+
+    };
+
+}
+
+function changeCalendarYear(direction) {
+
+    const bounds =
+        getCalendarYearBounds();
+
+
+    const currentSelection =
+        Number(
+            selectedCalendarYear ??
+            getLocalYearKey()
+        );
+
+
+    const targetYear =
+        currentSelection + direction;
+
+
+    // Prevent navigation outside available years
+
+    if (
+        targetYear < Number(bounds.earliestYear) ||
+        targetYear > Number(bounds.latestYear)
+    ) {
+
+        return;
+
+    }
+
+
+    selectedCalendarYear =
+        String(targetYear);
+
+
+    renderCalendarYearlySummary();
+
+}
+
+function updateCalendarYearSelection(
+    previousYear,
+    currentYear
+) {
+
+    if (
+        selectedCalendarYear === null ||
+        selectedCalendarYear === previousYear
+    ) {
+
+        selectedCalendarYear = currentYear;
+
+    }
+
+
+    const bounds =
+        getCalendarYearBounds();
+
+
+    // Keep the selection within valid bounds
+
+    if (
+        Number(selectedCalendarYear) <
+        Number(bounds.earliestYear)
+    ) {
+
+        selectedCalendarYear =
+            bounds.earliestYear;
+
+    }
+
+
+    if (
+        Number(selectedCalendarYear) >
+        Number(bounds.latestYear)
+    ) {
+
+        selectedCalendarYear =
+            bounds.latestYear;
+
+    }
+
+}
+
+function renderCalendarYearNavigation(
+    parent,
+    yearKey
+) {
+
+    const bounds =
+        getCalendarYearBounds();
+
+
+    const navigation =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyNavigation"
+        );
+
+
+    // Previous year button
+
+    const previousButton =
+        createCalendarYearlyElement(
+            "button",
+            "calendarNavigationButton",
+            "❮"
+        );
+
+    previousButton.type = "button";
+
+    previousButton.setAttribute(
+        "aria-label",
+        "Previous Year"
+    );
+
+    previousButton.disabled =
+        Number(yearKey) <=
+        Number(bounds.earliestYear);
+
+    previousButton.addEventListener(
+        "click",
+        () => changeCalendarYear(-1)
+    );
+
+
+    // Selected year title
+
+    const yearTitle =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySummaryTitle",
+            yearKey
+        );
+
+
+    // Next year button
+
+    const nextButton =
+        createCalendarYearlyElement(
+            "button",
+            "calendarNavigationButton",
+            "❯"
+        );
+
+    nextButton.type = "button";
+
+    nextButton.setAttribute(
+        "aria-label",
+        "Next Year"
+    );
+
+    nextButton.disabled =
+        Number(yearKey) >=
+        Number(bounds.latestYear);
+
+    nextButton.addEventListener(
+        "click",
+        () => changeCalendarYear(1)
+    );
+
+
+    // Assemble navigation
+
+    navigation.appendChild(previousButton);
+
+    navigation.appendChild(yearTitle);
+
+    navigation.appendChild(nextButton);
+
+
+    parent.appendChild(navigation);
+
+}
+
 function addCalendarSummaryProgressBar(
     parent,
     spent,
@@ -5811,6 +7162,1574 @@ function toggleCalendarMonthlySummary() {
     );
 
     renderCalendarMonthlySummary();
+
+}
+
+function toggleCalendarYearlySummary() {
+
+    calendarYearlySummaryExpanded =
+        !calendarYearlySummaryExpanded;
+
+
+    const summary =
+        document.getElementById(
+            "calendarYearlySummary"
+        );
+
+    const button =
+        document.getElementById(
+            "calendarYearlySummaryButton"
+        );
+
+    const arrow =
+        document.getElementById(
+            "calendarYearlySummaryArrow"
+        );
+
+
+    summary.hidden =
+        !calendarYearlySummaryExpanded;
+
+
+    button.setAttribute(
+        "aria-expanded",
+        String(calendarYearlySummaryExpanded)
+    );
+
+
+    arrow.textContent =
+        calendarYearlySummaryExpanded
+            ? "▲"
+            : "▼";
+
+
+    if (calendarYearlySummaryExpanded) {
+
+        if (selectedCalendarYear === null) {
+
+            selectedCalendarYear =
+                getLocalYearKey();
+
+        }
+
+        renderCalendarYearlySummary();
+
+    }
+
+}
+
+function renderCalendarYearlySummary() {
+
+    const container =
+        document.getElementById(
+            "calendarYearlySummary"
+        );
+
+
+    if (!calendarYearlySummaryExpanded) {
+
+        return;
+
+    }
+
+
+    const yearKey =
+        selectedCalendarYear ??
+        getLocalYearKey();
+
+
+    const data =
+        getCalendarYearlySummaryData(yearKey);
+
+
+    // Clear existing summary content
+
+    container.innerHTML = "";
+
+
+  // Display accounting year navigation
+
+renderCalendarYearNavigation(
+    container,
+    yearKey
+);
+
+
+    // Handle years without accounting records
+
+    if (!data.hasRecords) {
+
+        const emptyMessage =
+            document.createElement("div");
+
+        emptyMessage.className =
+            "calendarDetailsMessage";
+
+        emptyMessage.textContent =
+            "No expense records for this year.";
+
+        container.appendChild(emptyMessage);
+
+        return;
+
+    }
+
+
+    // Render combined financial overview
+
+    renderCalendarYearlyOverview(
+        container,
+        data
+    );
+
+    renderCalendarYearlyDaily(
+    container,
+    data.daily
+);
+
+renderCalendarYearlySSB(
+    container,
+    data.ssb
+);
+
+renderCalendarYearlyExpenses(
+    container,
+    data.yearly
+);
+
+}
+
+function renderCalendarYearlyOverview(
+    parent,
+    data
+) {
+
+    const panel =
+        document.createElement("div");
+
+    panel.className =
+        "calendarYearlyOverviewPanel";
+
+
+    // Projected annual budget and expenses
+
+    const budgetLabel =
+        document.createElement("div");
+
+    budgetLabel.className =
+        "calendarYearlyOverviewLabel";
+
+    budgetLabel.textContent =
+        data.isHistoricalYear
+
+            ? "Annual Budget & Expenses"
+
+            : "Projected Annual Budget & Expenses";
+
+
+    const budgetAmount =
+        document.createElement("div");
+
+    budgetAmount.className =
+        "calendarYearlyOverviewAmount";
+
+    budgetAmount.textContent =
+        formatCurrency(
+            data.projectedAnnualBudget
+        );
+
+
+    panel.appendChild(budgetLabel);
+
+    panel.appendChild(budgetAmount);
+
+
+    // Divider
+
+    const divider =
+        document.createElement("div");
+
+    divider.className =
+        "calendarYearlyOverviewDivider";
+
+    panel.appendChild(divider);
+
+
+    // Total accounted spending
+
+    const spendingLabel =
+        document.createElement("div");
+
+    spendingLabel.className =
+        "calendarYearlyOverviewLabel";
+
+    spendingLabel.textContent =
+        "Total Accounted Spending";
+
+
+    const spendingAmount =
+        document.createElement("div");
+
+    spendingAmount.className =
+        "calendarYearlyOverviewAmount " +
+        "calendarYearlySpendingAmount";
+
+    spendingAmount.textContent =
+        formatCurrency(
+            data.totalAccountedSpending
+        );
+
+
+    panel.appendChild(spendingLabel);
+
+    panel.appendChild(spendingAmount);
+
+
+    // Accounting explanation
+
+    const description =
+        document.createElement("div");
+
+    description.className =
+        "calendarYearlyOverviewDescription";
+
+    description.textContent =
+        "Includes recorded purchases and accounted " +
+        "monthly and yearly expenses. Accounted " +
+        "expenses are not necessarily confirmed payments.";
+
+    panel.appendChild(description);
+
+
+    // Missing allowance or price warning
+
+    if (data.hasMissingValues) {
+
+        const warning =
+            document.createElement("div");
+
+        warning.className =
+            "calendarYearlyOverviewWarning";
+
+        warning.textContent =
+            "Some allowances or expense prices are not " +
+            "configured. Annual totals may be incomplete.";
+
+        panel.appendChild(warning);
+
+    }
+
+
+    parent.appendChild(panel);
+
+}
+
+function createCalendarYearlyElement(
+    tag,
+    className,
+    text = null
+) {
+
+    const element =
+        document.createElement(tag);
+
+    if (className) {
+
+        element.className = className;
+
+    }
+
+    if (text !== null) {
+
+        element.textContent = text;
+
+    }
+
+    return element;
+
+}
+
+
+function createCalendarYearlyValueRow(
+    label,
+    value,
+    valueClass = ""
+) {
+
+    const row = createCalendarYearlyElement(
+        "div",
+        "calendarYearlyValueRow"
+    );
+
+
+    const labelElement =
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlyValueLabel",
+            label
+        );
+
+
+    const valueElement =
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlyValueAmount " +
+                valueClass,
+            value
+        );
+
+
+    row.appendChild(labelElement);
+
+    row.appendChild(valueElement);
+
+
+    return row;
+
+}
+
+function createCalendarYearlyProgressBar(
+    spent,
+    allowance,
+    hasConfiguredAllowance = true
+) {
+
+    if (!hasConfiguredAllowance) {
+
+        return null;
+
+    }
+
+
+    const percentage =
+        allowance > 0
+
+            ? (spent / allowance) * 100
+
+            : spent > 0
+                ? 100
+                : 0;
+
+
+    const barWidth =
+        Math.max(
+            0,
+            Math.min(percentage, 100)
+        );
+
+
+    const track =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyProgressTrack"
+        );
+
+
+    const fill =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyProgressFill"
+        );
+
+
+    fill.style.width =
+        barWidth + "%";
+
+
+    if (percentage >= 75) {
+
+        fill.classList.add(
+            "calendarYearlyProgressRed"
+        );
+
+    } else if (percentage >= 50) {
+
+        fill.classList.add(
+            "calendarYearlyProgressYellow"
+        );
+
+    } else {
+
+        fill.classList.add(
+            "calendarYearlyProgressGreen"
+        );
+
+    }
+
+
+    track.appendChild(fill);
+
+
+    track.setAttribute(
+        "role",
+        "progressbar"
+    );
+
+    track.setAttribute(
+        "aria-label",
+        "Annual allowance used"
+    );
+
+    track.setAttribute(
+        "aria-valuemin",
+        "0"
+    );
+
+    track.setAttribute(
+        "aria-valuemax",
+        "100"
+    );
+
+    track.setAttribute(
+        "aria-valuenow",
+        String(barWidth)
+    );
+
+    track.setAttribute(
+        "aria-valuetext",
+        allowance > 0
+            ? percentage.toFixed(1) + "% used"
+            : spent > 0
+                ? "Spending exceeds zero allowance"
+                : "Zero allowance and no spending"
+    );
+
+
+    return track;
+
+}
+
+function getCalendarYearlyPercentageClass(percentage) {
+
+    if (percentage >= 75) {
+
+        return "calendarYearlyPercentageRed";
+
+    }
+
+    if (percentage >= 50) {
+
+        return "calendarYearlyPercentageYellow";
+
+    }
+
+    return "calendarYearlyPercentageGreen";
+
+}
+
+function renderCalendarYearlyDaily(
+    parent,
+    data
+) {
+
+    const section =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySection"
+        );
+
+
+    // Expandable section header
+
+    const header =
+        createCalendarYearlyElement(
+            "button",
+            "calendarYearlySectionHeader"
+        );
+
+    header.type = "button";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(calendarYearlyDailyExpanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        "calendarYearlyDailyDetails"
+    );
+
+
+    const title =
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlySectionTitle",
+            "Daily Expenses"
+        );
+
+
+    const arrow =
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlySectionArrow",
+            calendarYearlyDailyExpanded
+                ? "▲"
+                : "▼"
+        );
+
+
+    header.appendChild(title);
+
+    header.appendChild(arrow);
+
+
+    header.addEventListener("click", () => {
+
+        calendarYearlyDailyExpanded =
+            !calendarYearlyDailyExpanded;
+
+        renderCalendarYearlySummary();
+
+    });
+
+
+    section.appendChild(header);
+
+
+    // Overall annual allowance
+
+    const allowanceLabel =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyOverviewLabel",
+            "Annual Allowance"
+        );
+
+
+    const allowanceAmount =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySectionAmount",
+            formatCurrency(data.totalAllowance)
+        );
+
+
+    section.appendChild(allowanceLabel);
+
+    section.appendChild(allowanceAmount);
+
+
+    // Overall annual spending
+
+    section.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Total Spent",
+
+            formatCurrency(data.totalSpent),
+
+            "calendarYearlyNegative"
+
+        )
+
+    );
+
+
+    // Overall remaining allowance
+
+    section.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            data.isOverspent
+                ? "Over Allowance"
+                : "Remaining",
+
+            formatCurrency(
+                Math.abs(data.totalRemaining)
+            ),
+
+            data.isOverspent
+                ? "calendarYearlyNegative"
+                : "calendarYearlyPositive"
+
+        )
+
+    );
+
+    // Overall annual allowance progress bar
+
+const progressBar =
+    createCalendarYearlyProgressBar(
+
+        data.totalSpent,
+
+        data.totalAllowance,
+
+        data.categories.some(
+            category =>
+                category.hasConfiguredAllowance
+        )
+
+    );
+
+
+if (progressBar) {
+
+    section.appendChild(progressBar);
+
+}
+
+
+    // Overall percentage used
+
+if (data.percentageUsed !== null) {
+
+    section.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Allowance Used",
+
+            data.percentageUsed.toFixed(1) + "%",
+
+            getCalendarYearlyPercentageClass(
+                data.percentageUsed
+            )
+
+        )
+
+    );
+
+}
+
+
+    // Missing allowance notice
+
+    if (data.hasMissingAllowances) {
+
+        section.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlySectionNotice",
+                "Some allowances are not configured. " +
+                "Remaining balances are based on " +
+                "known allowances."
+            )
+
+        );
+
+    }
+
+
+    // Individual category breakdown
+
+    const details =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySectionDetails"
+        );
+
+    details.id =
+        "calendarYearlyDailyDetails";
+
+    details.hidden =
+        !calendarYearlyDailyExpanded;
+
+
+    if (calendarYearlyDailyExpanded) {
+
+    const visibleCategories =
+        data.categories.filter(category =>
+
+            !category.isDeleted ||
+            category.spent !== 0
+
+        );
+
+
+    if (visibleCategories.length === 0) {
+
+        details.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarDetailsMessage",
+                "No daily expense categories to display."
+            )
+
+        );
+
+    }
+
+
+    visibleCategories.forEach(category => {
+
+        renderCalendarYearlyDailyCategory(
+            details,
+            category
+        );
+
+    });
+
+
+    const hiddenCategories =
+        data.categories.filter(category =>
+
+            category.isDeleted &&
+            category.spent === 0
+
+        );
+
+
+    if (hiddenCategories.length > 0) {
+
+        const hiddenAllowance =
+            hiddenCategories.reduce(
+                (total, category) =>
+                    total + category.totalAllowance,
+                0
+            );
+
+
+        let message =
+            hiddenCategories.length +
+            (hiddenCategories.length === 1
+                ? " deleted category"
+                : " deleted categories") +
+            " with no spending hidden.";
+
+
+        if (hiddenAllowance > 0) {
+
+            message +=
+                " Includes " +
+                formatCurrency(hiddenAllowance) +
+                " in retained annual allowances.";
+
+        }
+
+
+        details.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlyCategoryMeta",
+                message
+            )
+
+        );
+
+    }
+
+}
+
+
+    section.appendChild(details);
+
+    parent.appendChild(section);
+
+}
+
+function renderCalendarYearlyDailyCategory(
+    parent,
+    category
+) {
+
+    const card =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyCategoryCard"
+        );
+
+
+    // Category name
+
+    const name =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyCategoryName",
+            category.name
+        );
+
+    card.appendChild(name);
+
+
+    // Deleted category indicator
+
+    if (category.isDeleted) {
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlyCategoryMeta",
+                "Deleted category"
+            )
+
+        );
+
+    }
+
+
+    // Annual allowance
+
+    card.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Annual Allowance",
+
+            category.hasConfiguredAllowance
+
+                ? formatCurrency(
+                    category.totalAllowance
+                )
+
+                : "Not set"
+
+        )
+
+    );
+
+
+    // Actual spending
+
+    card.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Total Spent",
+
+            formatCurrency(category.spent),
+
+            "calendarYearlyNegative"
+
+        )
+
+    );
+
+
+    // Remaining allowance
+
+    if (category.hasConfiguredAllowance) {
+
+        card.appendChild(
+
+            createCalendarYearlyValueRow(
+
+                category.isOverspent
+                    ? "Over Allowance"
+                    : "Remaining",
+
+                formatCurrency(
+                    Math.abs(category.remaining)
+                ),
+
+                category.isOverspent
+                    ? "calendarYearlyNegative"
+                    : "calendarYearlyPositive"
+
+            )
+
+        );
+
+    }
+
+    // Individual annual allowance progress bar
+
+const progressBar =
+    createCalendarYearlyProgressBar(
+
+        category.spent,
+
+        category.totalAllowance,
+
+        category.hasConfiguredAllowance
+
+    );
+
+
+if (progressBar) {
+
+    card.appendChild(progressBar);
+
+}
+
+
+    // Percentage used
+
+if (category.percentageUsed !== null) {
+
+    card.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Allowance Used",
+
+            category.percentageUsed.toFixed(1) + "%",
+
+            getCalendarYearlyPercentageClass(
+                category.percentageUsed
+            )
+
+        )
+
+    );
+
+}
+
+
+    // Missing allowance notice
+
+    if (category.hasMissingAllowance) {
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlySectionNotice",
+                category.hasConfiguredAllowance
+
+                    ? "Allowance information " +
+                      "may be incomplete."
+
+                    : "No allowance configured."
+
+            )
+
+        );
+
+    }
+
+
+    parent.appendChild(card);
+
+}
+
+function renderCalendarYearlySSB(
+    parent,
+    data
+) {
+
+    const section =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySection"
+        );
+
+
+    // Expandable header
+
+    const header =
+        createCalendarYearlyElement(
+            "button",
+            "calendarYearlySectionHeader"
+        );
+
+    header.type = "button";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(calendarYearlySSBExpanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        "calendarYearlySSBDetails"
+    );
+
+
+    header.appendChild(
+
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlySectionTitle",
+            "Subscriptions, Services & Bills"
+        )
+
+    );
+
+
+    header.appendChild(
+
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlySectionArrow",
+            calendarYearlySSBExpanded
+                ? "▲"
+                : "▼"
+        )
+
+    );
+
+
+    header.addEventListener("click", () => {
+
+        calendarYearlySSBExpanded =
+            !calendarYearlySSBExpanded;
+
+        renderCalendarYearlySummary();
+
+    });
+
+
+    section.appendChild(header);
+
+
+    // Annual cost
+
+    section.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyOverviewLabel",
+            data.year < getLocalYearKey()
+                ? "Annual Cost"
+                : "Projected Annual Cost"
+        )
+
+    );
+
+
+    section.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySectionAmount",
+            formatCurrency(data.totalCost)
+        )
+
+    );
+
+
+    // Accounted cost
+
+    section.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Accounted Cost",
+
+            formatCurrency(data.accountedCost),
+
+            "calendarYearlyNegative"
+
+        )
+
+    );
+
+
+    // Future projected cost
+
+    if (
+    data.year === getLocalYearKey() &&
+    data.projectedCost > 0
+) {
+
+        section.appendChild(
+
+            createCalendarYearlyValueRow(
+
+                "Future Projected Cost",
+
+                formatCurrency(data.projectedCost)
+
+            )
+
+        );
+
+    }
+
+
+    // Missing price notice
+
+    if (data.hasMissingPrices) {
+
+        section.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlySectionNotice",
+                "Some expense prices are not configured. " +
+                "Annual costs may be incomplete."
+            )
+
+        );
+
+    }
+
+
+    // Expandable expense breakdown
+
+    const details =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySectionDetails"
+        );
+
+    details.id =
+        "calendarYearlySSBDetails";
+
+    details.hidden =
+        !calendarYearlySSBExpanded;
+
+
+    if (calendarYearlySSBExpanded) {
+
+        const visibleExpenses =
+            data.expenses.filter(expense =>
+
+                !expense.isDeleted ||
+                expense.totalCost !== 0
+
+            );
+
+
+        if (visibleExpenses.length === 0) {
+
+            details.appendChild(
+
+                createCalendarYearlyElement(
+                    "div",
+                    "calendarDetailsMessage",
+                    "No SSB expense records to display."
+                )
+
+            );
+
+        }
+
+
+        visibleExpenses.forEach(expense => {
+
+            renderCalendarYearlySSBExpense(
+                details,
+                expense,
+                data.year
+            );
+
+        });
+
+    }
+
+
+    section.appendChild(details);
+
+    parent.appendChild(section);
+
+}
+
+function renderCalendarYearlySSBExpense(
+    parent,
+    expense,
+    yearKey
+) {
+
+    const card =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyCategoryCard"
+        );
+
+
+    // Expense name
+
+    card.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyCategoryName",
+            expense.name
+        )
+
+    );
+
+
+    // Deleted expense indicator
+
+    if (expense.isDeleted) {
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlyCategoryMeta",
+                "Deleted expense"
+            )
+
+        );
+
+    }
+
+
+    // Annual cost
+
+    card.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Annual Cost",
+
+            expense.hasConfiguredPrice
+
+                ? formatCurrency(expense.totalCost)
+
+                : "Not set"
+
+        )
+
+    );
+
+
+    // Accounted cost
+
+    card.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Accounted Cost",
+
+            formatCurrency(expense.accountedCost),
+
+            "calendarYearlyNegative"
+
+        )
+
+    );
+
+
+    // Future projected cost
+
+    if (
+    yearKey === getLocalYearKey() &&
+    expense.projectedCost > 0
+) {
+
+        card.appendChild(
+
+            createCalendarYearlyValueRow(
+
+                "Future Projected Cost",
+
+                formatCurrency(expense.projectedCost)
+
+            )
+
+        );
+
+    }
+
+
+    // Missing price notice
+
+    if (!expense.hasConfiguredPrice) {
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlySectionNotice",
+                "No expense price configured."
+            )
+
+        );
+
+    }
+
+
+    parent.appendChild(card);
+
+}
+
+function renderCalendarYearlyExpenses(
+    parent,
+    data
+) {
+
+    const section =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySection"
+        );
+
+
+    // Expandable header
+
+    const header =
+        createCalendarYearlyElement(
+            "button",
+            "calendarYearlySectionHeader"
+        );
+
+    header.type = "button";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(calendarYearlyExpensesExpanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        "calendarYearlyExpensesDetails"
+    );
+
+
+    header.appendChild(
+
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlySectionTitle",
+            "Yearly Expenses"
+        )
+
+    );
+
+
+    header.appendChild(
+
+        createCalendarYearlyElement(
+            "span",
+            "calendarYearlySectionArrow",
+            calendarYearlyExpensesExpanded
+                ? "▲"
+                : "▼"
+        )
+
+    );
+
+
+    header.addEventListener("click", () => {
+
+        calendarYearlyExpensesExpanded =
+            !calendarYearlyExpensesExpanded;
+
+        renderCalendarYearlySummary();
+
+    });
+
+
+    section.appendChild(header);
+
+
+    // Total annual cost
+
+    section.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyOverviewLabel",
+            "Total Annual Cost"
+        )
+
+    );
+
+
+    section.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySectionAmount calendarYearlyNegative",
+formatCurrency(data.totalCost)
+        )
+
+    );
+
+
+
+    // Missing price notice
+
+    if (data.hasMissingPrices) {
+
+        section.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlySectionNotice",
+                "Some yearly expense prices are not " +
+                "configured. Annual costs may be incomplete."
+            )
+
+        );
+
+    }
+
+
+    // Expandable expense breakdown
+
+    const details =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlySectionDetails"
+        );
+
+    details.id =
+        "calendarYearlyExpensesDetails";
+
+    details.hidden =
+        !calendarYearlyExpensesExpanded;
+
+
+    if (calendarYearlyExpensesExpanded) {
+
+        const visibleExpenses =
+            data.expenses.filter(expense =>
+
+                !expense.isDeleted ||
+                expense.accountedCost !== 0
+
+            );
+
+
+        if (visibleExpenses.length === 0) {
+
+            details.appendChild(
+
+                createCalendarYearlyElement(
+                    "div",
+                    "calendarDetailsMessage",
+                    "No yearly expense records to display."
+                )
+
+            );
+
+        }
+
+
+        visibleExpenses.forEach(expense => {
+
+            renderCalendarYearlyExpense(
+                details,
+                expense,
+                data.year
+            );
+
+        });
+
+    }
+
+
+    section.appendChild(details);
+
+    parent.appendChild(section);
+
+}
+
+function renderCalendarYearlyExpense(
+    parent,
+    expense,
+    yearKey
+) {
+
+    const card =
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyCategoryCard"
+        );
+
+
+    // Expense name
+
+    card.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyCategoryName",
+            expense.name
+        )
+
+    );
+
+
+    // Deleted expense indicator
+
+    if (expense.isDeleted) {
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlyCategoryMeta",
+                "Deleted expense"
+            )
+
+        );
+
+    }
+
+
+    // Annual cost
+
+if (expense.isScheduled) {
+
+    card.appendChild(
+
+        createCalendarYearlyElement(
+            "div",
+            "calendarYearlyValueLabel",
+            "Not included this year"
+        )
+
+    );
+
+} else {
+
+    card.appendChild(
+
+        createCalendarYearlyValueRow(
+
+            "Annual Cost",
+
+            expense.hasConfiguredPrice
+
+                ? formatCurrency(expense.accountedCost)
+
+                : "Not set",
+
+            expense.hasAccountedCost
+
+                ? "calendarYearlyNegative"
+
+                : ""
+
+        )
+
+    );
+
+}
+
+
+    // Scheduled expense notice
+
+    if (expense.isScheduled) {
+
+        const nextYear =
+            Number(yearKey) + 1;
+
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlyCategoryMeta",
+                "Scheduled to begin in " + nextYear
+            )
+
+        );
+
+    }
+
+
+    // Missing price notice
+
+    if (!expense.hasConfiguredPrice) {
+
+        card.appendChild(
+
+            createCalendarYearlyElement(
+                "div",
+                "calendarYearlySectionNotice",
+                "No expense price configured."
+            )
+
+        );
+
+    }
+
+
+    parent.appendChild(card);
 
 }
 

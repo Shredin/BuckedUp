@@ -1324,7 +1324,8 @@ button:active {
    CALENDAR MONTHLY SUMMARY
 ======================================== */
 
-#calendarMonthlySummaryButton {
+#calendarMonthlySummaryButton,
+#calendarYearlySummaryButton {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1337,20 +1338,23 @@ button:active {
     margin-bottom: 12px;
 }
 
-#calendarMonthlySummaryArrow {
+#calendarMonthlySummaryArrow,
+#calendarYearlySummaryArrow {
     position: absolute;
     right: 14px;
     font-size: 11px;
 }
 
-#calendarMonthlySummary {
+#calendarMonthlySummary,
+#calendarYearlySummary {
     background-color: #1e1e1e;
     border-radius: 16px;
     padding: 24px 14px;
     margin-bottom: 20px;
 }
 
-#calendarMonthlySummary[hidden] {
+#calendarMonthlySummary[hidden],
+#calendarYearlySummary[hidden] {
     display: none;
 }
 
@@ -2483,5 +2487,270 @@ button:active {
 
 #yearlyDeletedCostInfo[hidden] {
     display: none;
+}
+
+/* Yearly Calendar Summary */
+
+.calendarYearlySummaryTitle {
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: bold;
+    text-align: center;
+    margin-bottom: 16px;
+}
+
+
+/* Combined Annual Financial Overview */
+
+.calendarYearlyOverviewPanel {
+    background: #242424;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+.calendarYearlyOverviewLabel {
+    color: #aaaaaa;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.calendarYearlyOverviewAmount {
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+}
+
+.calendarYearlySpendingAmount {
+    color: #ef4444;
+}
+
+.calendarYearlyOverviewDivider {
+    height: 1px;
+    background: #414141;
+    margin: 18px 0;
+}
+
+.calendarYearlyOverviewDescription {
+    color: #888888;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 12px;
+}
+
+.calendarYearlyOverviewWarning {
+    color: #eab308;
+    font-size: 12px;
+    line-height: 1.5;
+    border-top: 1px solid #414141;
+    padding-top: 12px;
+    margin-top: 12px;
+}
+
+/* Yearly Summary Expense Sections */
+
+.calendarYearlySection {
+    background: #242424;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 14px;
+    text-align: left;
+}
+
+.calendarYearlySectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: #ffffff;
+    padding: 0;
+    margin: 0 0 16px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.calendarYearlySectionTitle {
+    font-size: 17px;
+    font-weight: bold;
+}
+
+.calendarYearlySectionArrow {
+    color: #aaaaaa;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.calendarYearlySectionAmount {
+    color: #ffffff;
+    font-size: 26px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    margin: 4px 0 12px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Shared Financial Value Rows */
+
+.calendarYearlyValueRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 9px;
+    font-size: 13px;
+}
+
+.calendarYearlyValueLabel {
+    color: #aaaaaa;
+    line-height: 1.5;
+}
+
+.calendarYearlyValueAmount {
+    color: #ffffff;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.calendarYearlyPositive {
+    color: #22c55e;
+}
+
+.calendarYearlyNegative {
+    color: #ef4444;
+}
+
+
+/* Expanded Expense Details */
+
+.calendarYearlySectionDetails {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-top: 1px solid #414141;
+    padding-top: 14px;
+    margin-top: 14px;
+}
+
+.calendarYearlySectionDetails[hidden] {
+    display: none;
+}
+
+.calendarYearlyCategoryCard {
+    background: #1a1a1a;
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.calendarYearlyCategoryName {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+}
+
+.calendarYearlyCategoryMeta {
+    color: #888888;
+    font-size: 11px;
+    margin-bottom: 8px;
+}
+
+.calendarYearlySectionNotice {
+    color: #eab308;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 12px;
+}
+
+/* Yearly Summary Progress Bars */
+
+.calendarYearlyProgressTrack {
+    width: 100%;
+    height: 9px;
+    background: #414141;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 14px;
+    margin-bottom: 4px;
+}
+
+.calendarYearlyProgressFill {
+    height: 100%;
+    border-radius: 999px;
+    transition:
+        width 0.25s ease,
+        background-color 0.25s ease;
+}
+
+.calendarYearlyProgressGreen {
+    background: #22c55e;
+}
+
+.calendarYearlyProgressYellow {
+    background: #eab308;
+}
+
+.calendarYearlyProgressRed {
+    background: #ef4444;
+}
+
+.calendarYearlyCategoryCard
+.calendarYearlyProgressTrack {
+    height: 7px;
+}
+
+/* Yearly Summary Percentage Colours */
+
+.calendarYearlyPercentageGreen {
+    color: #22c55e;
+}
+
+.calendarYearlyPercentageYellow {
+    color: #eab308;
+}
+
+.calendarYearlyPercentageRed {
+    color: #ef4444;
+}
+
+/* Yearly Summary Navigation */
+
+.calendarYearlyNavigation {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.calendarYearlyNavigation
+.calendarYearlySummaryTitle {
+    flex: 1;
+    margin: 0;
+    text-align: center;
+}
+
+.calendarYearlyNavigation
+.calendarNavigationButton {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.calendarYearlyNavigation
+.calendarNavigationButton:disabled {
+    opacity: 0.3;
+    cursor: default;
 }
 

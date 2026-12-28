@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bucked Up</title>
-    <link rel="stylesheet" href="style.css?v=6">
+    <link rel="stylesheet" href="style.css?v=7">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -1122,6 +1122,19 @@
 
 <div id="calendarMonthlySummary" hidden></div>
 
+<button id="calendarYearlySummaryButton"
+        onclick="toggleCalendarYearlySummary()"
+        aria-expanded="false"
+        aria-controls="calendarYearlySummary">
+
+    <span>Yearly Summary</span>
+
+    <span id="calendarYearlySummaryArrow">▼</span>
+
+</button>
+
+<div id="calendarYearlySummary" hidden></div>
+
 <button id="calendarTodayButton"
     onclick="returnCalendarToToday()">
     Return to Today
@@ -1557,7 +1570,7 @@
 
     </div>
 
-    <script src="script.js?v=6"></script>
+    <script src="script.js?v=7"></script>
 
 </body>
 
