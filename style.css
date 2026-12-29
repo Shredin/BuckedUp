@@ -2754,3 +2754,1525 @@ button:active {
     cursor: default;
 }
 
+/* ========================================
+   ONE TIME PURCHASES - EXPENSES MENU
+======================================== */
+
+.otpMenuRow {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+
+#recordOTPButton {
+    flex: 1;
+    min-width: 0;
+
+    padding: 20px 12px;
+
+    background-color: #2563eb;
+    color: #ffffff;
+
+    font-size: 20px;
+    font-weight: bold;
+
+    border: none;
+    border-radius: 12px;
+}
+
+
+#recordOTPButton:disabled {
+    background-color: #26364d;
+    color: #78899f;
+    cursor: not-allowed;
+}
+
+
+#recordOTPButton:disabled:active {
+    transform: none;
+    filter: none;
+}
+
+
+#otpSettingsButton {
+    flex: 0 0 48px;
+    width: 48px;
+}
+
+
+#otpAllowanceRequiredMessage {
+    color: #fbbf24;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: -4px;
+    margin-bottom: 14px;
+}
+
+
+#otpAllowanceRequiredMessage[hidden] {
+    display: none;
+}
+
+/* ========================================
+   ONE TIME PURCHASES - ALLOWANCE SETTINGS
+======================================== */
+
+#otpSettingsScreen h1 {
+    margin-bottom: 24px;
+}
+
+
+/* Current Monthly Allowance */
+
+#otpCurrentAllowance {
+    color: #ffffff;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+
+#otpRegularAllowanceInfo {
+    color: #888888;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-top: 10px;
+}
+
+
+#otpRegularAllowanceInfo[hidden] {
+    display: none;
+}
+
+
+/* Allowance Input */
+
+#otpAllowanceInput {
+    width: 180px;
+    max-width: 80%;
+    min-width: 0;
+
+    padding: 14px 10px;
+
+    background-color: #292929;
+    color: #ffffff;
+
+    border: 2px solid #444444;
+    border-radius: 12px;
+
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+
+    outline: none;
+}
+
+
+#otpAllowanceInput:focus {
+    border-color: #2563eb;
+}
+
+
+#otpAllowanceInput::placeholder {
+    color: #666666;
+}
+
+
+#otpAllowanceInput.allowanceInputInvalid {
+    border-color: #ef4444;
+    background-color: #301c1c;
+}
+
+
+/* Effective Date Choices */
+
+#otpSettingsScreen .allowanceChoice input[type="radio"] {
+    accent-color: #2563eb;
+}
+
+
+/* Allowance Preview */
+
+#otpPreviewCurrentAmount,
+#otpPreviewNextAmount {
+    color: #4ade80;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+
+/* Validation Message */
+
+#otpAllowanceValidationMessage {
+    color: #ff4444;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+
+#otpAllowanceValidationMessage:empty {
+    display: none;
+}
+
+
+/* Save Allowance Button */
+
+#otpSettingsScreen > #saveOTPAllowanceButton {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+
+#saveOTPAllowanceButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+
+#saveOTPAllowanceButton:disabled:active {
+    transform: none;
+    filter: none;
+}
+
+/* ========================================
+   ONE TIME PURCHASES - PURCHASE RECORDING
+======================================== */
+
+#otpPurchaseScreen h1 {
+    margin-bottom: 24px;
+}
+
+
+/* Remaining Allowance Panel */
+
+.otpRemainingPanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 14px;
+    margin-bottom: 20px;
+}
+
+
+.otpRemainingPanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 10px;
+}
+
+
+#otpRemainingAllowance {
+    color: #4ade80;
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+
+/* Remaining Allowance Status */
+
+#otpRemainingAllowance.budgetRemaining {
+    color: #4ade80;
+}
+
+
+#otpRemainingAllowance.budgetReached {
+    color: #fbbf24;
+}
+
+
+#otpRemainingAllowance.budgetExceeded {
+    color: #ff4444;
+}
+
+
+#otpRemainingAllowance.budgetUnset {
+    color: #888888;
+}
+
+
+/* Purchase Information Panel */
+
+.otpPurchasePanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 14px;
+    margin-bottom: 20px;
+    text-align: left;
+}
+
+
+.otpPurchasePanel label {
+    display: block;
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+
+/* Purchase Name Input */
+
+#otpPurchaseNameInput {
+    display: block;
+    width: 100%;
+    min-width: 0;
+
+    padding: 14px 12px;
+    margin-bottom: 24px;
+
+    background-color: #292929;
+    color: #ffffff;
+
+    border: 2px solid #444444;
+    border-radius: 12px;
+
+    font-family: inherit;
+    font-size: 16px;
+
+    outline: none;
+}
+
+
+/* Purchase Cost Input */
+
+.otpCostInputWrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+
+.otpCostInputWrapper span {
+    color: #ffffff;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+
+#otpPurchaseCostInput {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+
+    padding: 14px 12px;
+
+    background-color: #292929;
+    color: #ffffff;
+
+    border: 2px solid #444444;
+    border-radius: 12px;
+
+    font-family: inherit;
+    font-size: 28px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+
+    outline: none;
+}
+
+
+/* Input Focus */
+
+#otpPurchaseNameInput:focus,
+#otpPurchaseCostInput:focus {
+    border-color: #2563eb;
+}
+
+
+#otpPurchaseNameInput::placeholder,
+#otpPurchaseCostInput::placeholder {
+    color: #666666;
+}
+
+
+/* Invalid Inputs */
+
+#otpPurchaseNameInput.otpInputInvalid,
+#otpPurchaseCostInput.otpInputInvalid {
+    border-color: #ef4444;
+    background-color: #301c1c;
+}
+
+
+/* Validation Message */
+
+#otpPurchaseValidationMessage {
+    color: #ff4444;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+
+#otpPurchaseValidationMessage:empty {
+    display: none;
+}
+
+
+/* Successful Purchase Message */
+
+#otpPurchaseSuccessMessage {
+    color: #4ade80;
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+
+#otpPurchaseSuccessMessage[hidden] {
+    display: none;
+}
+
+
+/* Record Purchase Button */
+
+#otpPurchaseScreen > #confirmOTPPurchaseButton {
+    background-color: #2563eb;
+    color: #ffffff;
+}
+
+
+#confirmOTPPurchaseButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+
+#confirmOTPPurchaseButton:disabled:active {
+    transform: none;
+    filter: none;
+}
+
+/* ========================================
+   CALENDAR ONE TIME PURCHASE INDICATOR
+======================================== */
+
+.calendarDay {
+    position: relative;
+}
+
+.calendarOTPIndicator {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+
+    width: 9px;
+    height: 9px;
+
+    background-color: #3b82f6;
+
+    border-radius: 2px;
+
+    pointer-events: none;
+}
+
+
+/* One Time Purchase legend */
+
+.calendarLegendOTP {
+    background-color: #3b82f6;
+    border-radius: 2px;
+}
+
+/* ========================================
+   CALENDAR ONE TIME PURCHASE DETAILS
+======================================== */
+
+.calendarDailyOTPSection {
+    border-top: 1px solid #444444;
+    padding-top: 16px;
+    margin-top: 20px;
+}
+
+.calendarDailyOTPPurchase {
+    padding-left: 8px;
+}
+
+.calendarDailyOTPPurchase
+.calendarDetailsPurchaseName {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.calendarDailyOTPPurchase
+.calendarDetailsPurchasePrice {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* ========================================
+   ONE TIME PURCHASE MANAGEMENT
+======================================== */
+
+
+/* Purchase date panel */
+
+.otpEditDatePanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 20px 14px;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.otpEditDatePanel p {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin: 0 0 8px;
+}
+
+#otpEditPurchaseDate {
+    color: #ffffff;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+
+/* Purchase editing inputs */
+
+#otpEditNameInput,
+#otpEditCostInput {
+    box-sizing: border-box;
+    background-color: #292929;
+    color: #ffffff;
+    border: 2px solid #444444;
+    border-radius: 12px;
+    outline: none;
+}
+
+#otpEditNameInput {
+    width: 100%;
+    padding: 14px 12px;
+    font-size: 16px;
+}
+
+#otpEditCostInput {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    padding: 14px 12px;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+#otpEditNameInput:focus,
+#otpEditCostInput:focus {
+    border-color: #3b82f6;
+}
+
+#otpEditNameInput::placeholder,
+#otpEditCostInput::placeholder {
+    color: #666666;
+}
+
+#otpEditNameInput.otpInputInvalid,
+#otpEditCostInput.otpInputInvalid {
+    border-color: #ef4444;
+    background-color: #301c1c;
+}
+
+
+/* Validation and confirmation messages */
+
+#otpEditValidationMessage {
+    color: #ff5555;
+    font-size: 13px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+#otpEditValidationMessage:empty {
+    display: none;
+}
+
+#otpEditSuccessMessage {
+    color: #4ade80;
+    font-size: 13px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+#otpEditSuccessMessage[hidden] {
+    display: none;
+}
+
+
+/* Management buttons */
+
+#saveOTPEditButton,
+#deleteOTPPurchaseButton,
+#confirmOTPDeleteButton {
+    width: 100%;
+    padding: 18px 12px;
+    margin-bottom: 12px;
+
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: bold;
+
+    border: none;
+    border-radius: 12px;
+}
+
+#saveOTPEditButton {
+    background-color: #2563eb;
+}
+
+#saveOTPEditButton:disabled {
+    background-color: #26364d;
+    color: #78899f;
+    cursor: default;
+    transform: none;
+    filter: none;
+}
+
+#deleteOTPPurchaseButton,
+#confirmOTPDeleteButton {
+    background-color: #b91c1c;
+}
+
+
+/* Deletion confirmation panel */
+
+.otpDeletePanel {
+    background-color: #1e1e1e;
+    border-radius: 16px;
+    padding: 24px 16px;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.otpDeleteHeading {
+    color: #ff5555;
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 20px;
+}
+
+#otpDeletePurchaseName {
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+    margin-bottom: 10px;
+}
+
+#otpDeletePurchaseCost {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 10px;
+}
+
+#otpDeletePurchaseDate {
+    color: #aaaaaa;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.otpDeleteWarning {
+    border-top: 1px solid #444444;
+    padding-top: 16px;
+    color: #ff7777;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* ========================================
+   ONE TIME PURCHASE CARDS
+======================================== */
+
+.calendarDailyOTPPurchase {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+
+    background-color: #292929;
+    border-radius: 12px;
+
+    padding: 12px;
+    margin-top: 8px;
+
+    gap: 6px;
+}
+
+.otpPurchaseCardHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    gap: 10px;
+}
+
+.otpPurchaseCardHeader
+.calendarDetailsPurchaseName {
+    flex: 1;
+    min-width: 0;
+
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: bold;
+
+    overflow-wrap: anywhere;
+}
+
+.calendarDailyOTPPurchase
+.calendarDetailsPurchasePrice {
+    color: #ff5555;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+
+/* Pencil button */
+
+.otpEditPurchaseButton {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    flex: 0 0 36px;
+
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+
+    padding: 0;
+    margin: 0;
+
+    background-color: #3a3a3a;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 8px;
+
+    font-size: 23px;
+    line-height: 1;
+
+    cursor: pointer;
+}
+
+.otpEditPurchaseButton:active {
+    background-color: #505050;
+}
+
+/* OTP deletion validation */
+
+#otpDeleteValidationMessage {
+    color: #ff5555;
+    font-size: 13px;
+    text-align: center;
+    margin-bottom: 12px;
+}
+
+#otpDeleteValidationMessage:empty {
+    display: none;
+}
+
+#confirmOTPDeleteButton:disabled {
+    opacity: 0.45;
+    cursor: default;
+    transform: none;
+    filter: none;
+}
+
+/* ========================================
+   CALENDAR MONTHLY SUMMARY - OTP SECTION
+======================================== */
+
+.calendarMonthlyOTPSection {
+    background-color: #292929;
+    border-radius: 12px;
+    margin-top: 16px;
+    overflow: hidden;
+}
+
+
+/* Expandable header */
+
+.calendarMonthlyOTPHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    width: 100%;
+    padding: 16px;
+    margin: 0;
+
+    background-color: transparent;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 12px;
+
+    text-align: left;
+    cursor: pointer;
+}
+
+.calendarMonthlyOTPHeader:active {
+    background-color: #353535;
+    transform: none;
+}
+
+.calendarMonthlyOTPHeading {
+    flex: 1;
+    min-width: 0;
+}
+
+.calendarMonthlyOTPTitle {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.calendarMonthlyOTPAmount {
+    color: #ff5555;
+    font-size: 24px;
+    font-weight: bold;
+    margin-top: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendarMonthlyOTPArrow {
+    color: #cccccc;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+
+/* Expandable content */
+
+.calendarMonthlyOTPContent {
+    padding: 16px;
+    border-top: 1px solid #444444;
+}
+
+.calendarMonthlyOTPContent[hidden] {
+    display: none;
+}
+
+
+/* Financial value rows */
+
+.calendarMonthlyOTPValueRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.calendarMonthlyOTPValueRow:last-child {
+    margin-bottom: 0;
+}
+
+.calendarMonthlyOTPValueLabel {
+    color: #bbbbbb;
+    font-size: 14px;
+}
+
+.calendarMonthlyOTPValueAmount {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: bold;
+    text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* Empty state */
+
+.calendarMonthlyOTPEmpty {
+    color: #999999;
+    font-size: 13px;
+    text-align: center;
+    line-height: 1.5;
+    margin-top: 16px;
+}
+
+/* ========================================
+   MONTHLY OTP - FINANCIAL STYLING
+======================================== */
+
+/* Financial value colours */
+
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPGreen {
+    color: #4ade80;
+}
+
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPYellow {
+    color: #fbbf24;
+}
+
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPRed {
+    color: #ff5555;
+}
+
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPMuted {
+    color: #999999;
+}
+
+
+/* Monthly allowance progress track */
+
+.calendarMonthlyOTPProgressTrack {
+    width: 100%;
+    height: 9px;
+
+    background-color: #414141;
+
+    border-radius: 999px;
+    overflow: hidden;
+
+    margin-top: 14px;
+    margin-bottom: 12px;
+}
+
+
+/* Monthly allowance progress fill */
+
+.calendarMonthlyOTPProgressFill {
+    height: 100%;
+
+    border-radius: 999px;
+
+    transition:
+        width 0.25s ease,
+        background-color 0.25s ease;
+}
+
+
+/* Progress bar colours */
+
+.calendarMonthlyOTPProgressFill.calendarMonthlyOTPGreen {
+    background-color: #22c55e;
+}
+
+.calendarMonthlyOTPProgressFill.calendarMonthlyOTPYellow {
+    background-color: #eab308;
+}
+
+.calendarMonthlyOTPProgressFill.calendarMonthlyOTPRed {
+    background-color: #ef4444;
+}
+
+.calendarMonthlyOTPProgressFill.calendarMonthlyOTPMuted {
+    background-color: #888888;
+}
+
+/* ========================================
+   MONTHLY OTP - PURCHASE RECORDS
+======================================== */
+
+.calendarMonthlyOTPRecords {
+    border-top: 1px solid #444444;
+    padding-top: 16px;
+    margin-top: 16px;
+}
+
+
+/* Expandable records header */
+
+.calendarMonthlyOTPRecordsHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    width: 100%;
+    padding: 12px;
+    margin: 0;
+
+    background-color: #383838;
+    color: #ffffff;
+
+    border: none;
+    border-radius: 8px;
+
+    text-align: left;
+    cursor: pointer;
+}
+
+.calendarMonthlyOTPRecordsHeader:active {
+    background-color: #454545;
+    transform: none;
+}
+
+.calendarMonthlyOTPRecordsTitle {
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.calendarMonthlyOTPRecordsArrow {
+    color: #cccccc;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+
+/* Records container */
+
+.calendarMonthlyOTPRecordsContent {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+
+    margin-top: 12px;
+}
+
+.calendarMonthlyOTPRecordsContent[hidden] {
+    display: none;
+}
+
+
+/* Individual purchase cards */
+
+.calendarMonthlyOTPPurchaseCard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    background-color: #202020;
+
+    border-radius: 10px;
+    padding: 12px;
+}
+
+
+/* Purchase card header */
+
+.calendarMonthlyOTPPurchaseHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+
+/* Purchase date */
+
+.calendarMonthlyOTPPurchaseDate {
+    color: #aaaaaa;
+    font-size: 12px;
+
+    flex: 1;
+    min-width: 0;
+}
+
+
+/* Purchase name */
+
+.calendarMonthlyOTPPurchaseName {
+    color: #ffffff;
+    font-size: 15px;
+    font-weight: bold;
+
+    overflow-wrap: anywhere;
+}
+
+
+/* Purchase cost */
+
+.calendarMonthlyOTPPurchasePrice {
+    color: #ff5555;
+    font-size: 16px;
+    font-weight: bold;
+
+    font-variant-numeric: tabular-nums;
+}
+
+/* ========================================
+   CALENDAR - COMBINED MONTHLY OVERVIEW
+======================================== */
+
+.calendarCombinedMonthlyOverview {
+    background-color: #292929;
+
+    border-radius: 12px;
+
+    padding: 20px 16px;
+
+    margin-top: 16px;
+    margin-bottom: 24px;
+
+    text-align: center;
+}
+
+
+/* Financial labels */
+
+.calendarCombinedMonthlyLabel {
+    color: #bbbbbb;
+
+    font-size: 14px;
+    font-weight: normal;
+
+    line-height: 1.4;
+}
+
+
+/* Combined monthly budget */
+
+.calendarCombinedMonthlyBudget {
+    color: #ffffff;
+
+    font-size: 30px;
+    font-weight: bold;
+
+    margin-top: 8px;
+
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+
+/* Combined monthly spending */
+
+.calendarCombinedMonthlySpending {
+    color: #ff5555;
+
+    font-size: 30px;
+    font-weight: bold;
+
+    margin-top: 8px;
+
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+
+/* Overview divider */
+
+.calendarCombinedMonthlyDivider {
+    height: 1px;
+
+    background-color: #444444;
+
+    margin: 18px 0;
+}
+
+
+/* Accounting description */
+
+.calendarCombinedMonthlyDescription {
+    color: #999999;
+
+    font-size: 12px;
+    line-height: 1.5;
+
+    margin-top: 12px;
+}
+
+
+/* Missing allowance warning */
+
+.calendarCombinedMonthlyWarning {
+    color: #fbbf24;
+
+    font-size: 12px;
+    line-height: 1.5;
+
+    margin-top: 12px;
+}
+
+
+/* Daily Expense section heading */
+
+.calendarMonthlyDailyHeading {
+    color: #ffffff;
+
+    font-size: 18px;
+    font-weight: bold;
+
+    text-align: left;
+
+    margin: 20px 0 16px;
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP SECTION
+======================================== */
+
+.calendarYearlyOTPSection {
+    background-color: #292929;
+
+    border-radius: 12px;
+
+    margin-top: 16px;
+
+    overflow: hidden;
+}
+
+
+/* Expandable header */
+
+.calendarYearlyOTPHeader {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    width: 100%;
+
+    padding: 16px;
+    margin: 0;
+
+    background-color: transparent;
+
+    color: #ffffff;
+
+    border: none;
+    border-radius: 12px;
+
+    text-align: left;
+
+    cursor: pointer;
+}
+
+
+.calendarYearlyOTPHeader:active {
+    background-color: #353535;
+
+    transform: none;
+}
+
+
+.calendarYearlyOTPHeading {
+    flex: 1;
+
+    min-width: 0;
+}
+
+
+.calendarYearlyOTPTitle {
+    color: #ffffff;
+
+    font-size: 16px;
+    font-weight: bold;
+}
+
+
+.calendarYearlyOTPAmount {
+    color: #ff5555;
+
+    font-size: 24px;
+    font-weight: bold;
+
+    margin-top: 6px;
+
+    font-variant-numeric: tabular-nums;
+}
+
+
+.calendarYearlyOTPArrow {
+    color: #cccccc;
+
+    font-size: 14px;
+
+    flex-shrink: 0;
+}
+
+
+/* Expandable content */
+
+.calendarYearlyOTPContent {
+    padding: 16px;
+
+    border-top: 1px solid #444444;
+}
+
+
+.calendarYearlyOTPContent[hidden] {
+    display: none;
+}
+
+
+/* Financial value rows */
+
+.calendarYearlyOTPValueRow {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    margin-bottom: 12px;
+}
+
+
+.calendarYearlyOTPValueRow:last-child {
+    margin-bottom: 0;
+}
+
+
+.calendarYearlyOTPValueLabel {
+    color: #bbbbbb;
+
+    font-size: 14px;
+
+    flex: 1;
+    min-width: 0;
+}
+
+
+.calendarYearlyOTPValueAmount {
+    color: #ffffff;
+
+    font-size: 15px;
+    font-weight: bold;
+
+    text-align: right;
+
+    overflow-wrap: anywhere;
+
+    font-variant-numeric: tabular-nums;
+}
+
+
+/* Informational messages */
+
+.calendarYearlyOTPDescription {
+    color: #999999;
+
+    font-size: 12px;
+    line-height: 1.5;
+
+    text-align: center;
+
+    margin-top: 16px;
+}
+
+
+.calendarYearlyOTPWarning {
+    color: #fbbf24;
+
+    font-size: 12px;
+    line-height: 1.5;
+
+    text-align: center;
+
+    margin-top: 12px;
+}
+
+
+.calendarYearlyOTPEmpty {
+    color: #999999;
+
+    font-size: 13px;
+    line-height: 1.5;
+
+    text-align: center;
+
+    margin-top: 16px;
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP FINANCIAL COLOURS
+======================================== */
+
+.calendarYearlyOTPValueAmount.calendarYearlyOTPGreen {
+    color: #4ade80;
+}
+
+
+.calendarYearlyOTPValueAmount.calendarYearlyOTPYellow {
+    color: #fbbf24;
+}
+
+
+.calendarYearlyOTPValueAmount.calendarYearlyOTPRed {
+    color: #ff5555;
+}
+
+
+.calendarYearlyOTPValueAmount.calendarYearlyOTPMuted {
+    color: #999999;
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP DROPDOWNS
+======================================== */
+
+.calendarYearlyOTPDropdown {
+    margin-top: 16px;
+
+    padding-top: 16px;
+
+    border-top: 1px solid #444444;
+}
+
+
+.calendarYearlyOTPDropdownHeader {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    width: 100%;
+
+    padding: 12px;
+    margin: 0;
+
+    background-color: #383838;
+
+    color: #ffffff;
+
+    border: none;
+    border-radius: 8px;
+
+    text-align: left;
+
+    cursor: pointer;
+}
+
+
+.calendarYearlyOTPDropdownHeader:active {
+    background-color: #484848;
+
+    transform: none;
+}
+
+
+.calendarYearlyOTPDropdownTitle {
+    font-size: 14px;
+    font-weight: bold;
+}
+
+
+.calendarYearlyOTPDropdownArrow {
+    color: #cccccc;
+
+    font-size: 12px;
+
+    flex-shrink: 0;
+}
+
+
+.calendarYearlyOTPDropdownContent {
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+
+    margin-top: 12px;
+}
+
+
+.calendarYearlyOTPDropdownContent[hidden] {
+    display: none;
+}
+
+
+/* ========================================
+   CALENDAR - YEARLY OTP MONTH CARDS
+======================================== */
+
+.calendarYearlyOTPMonthCard {
+    background-color: #202020;
+
+    border-radius: 10px;
+
+    padding: 12px;
+}
+
+
+.calendarYearlyOTPMonthHeader {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 10px;
+
+    margin-bottom: 14px;
+}
+
+
+.calendarYearlyOTPMonthName {
+    color: #ffffff;
+
+    font-size: 15px;
+    font-weight: bold;
+}
+
+
+.calendarYearlyOTPMonthStatus {
+    color: #999999;
+
+    font-size: 12px;
+
+    text-align: right;
+}
+
+
+.calendarYearlyOTPMonthCard
+.calendarYearlyOTPValueRow {
+    margin-bottom: 8px;
+}
+
+
+.calendarYearlyOTPMonthCard
+.calendarYearlyOTPValueRow:last-child {
+    margin-bottom: 0;
+}
+
+
+.calendarYearlyOTPMonthCard
+.calendarYearlyOTPValueLabel {
+    font-size: 13px;
+}
+
+
+.calendarYearlyOTPMonthCard
+.calendarYearlyOTPValueAmount {
+    font-size: 14px;
+}
+
+/* OTP allowance month transition warning */
+
+.otpAllowanceMonthChangeWarning {
+
+    background-color: rgba(251, 191, 36, 0.08);
+
+    border: 1px solid rgba(251, 191, 36, 0.35);
+
+    border-radius: 10px;
+
+    color: #fbbf24;
+
+    font-size: 13px;
+
+    line-height: 1.5;
+
+    text-align: center;
+
+    padding: 12px;
+
+    margin-top: 12px;
+
+}
+
+
+.otpAllowanceMonthChangeWarning[hidden] {
+
+    display: none;
+
+}
+

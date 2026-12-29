@@ -35,6 +35,23 @@ let yearlyDeleteFormYear = null;
 
 const MAX_YEARLY_EXPENSES = 20;
 
+/* ========================================
+   ONE TIME PURCHASES - DATA STORAGE
+======================================== */
+
+let otpAllowanceSettings = JSON.parse(
+    localStorage.getItem("otpAllowanceSettings") ||
+    '{"regularAllowance":null,"lastProcessedMonth":null}'
+);
+
+let otpAllowanceHistory = JSON.parse(
+    localStorage.getItem("otpAllowanceHistory") || "{}"
+);
+
+let otpPurchases = JSON.parse(
+    localStorage.getItem("otpPurchases") || "[]"
+);
+
 let lastProcessedExpenseMonth =
     localStorage.getItem("lastProcessedExpenseMonth");
 
@@ -72,6 +89,10 @@ let calendarMonthlySummaryExpanded = false;
 
 let calendarMonthlySSBExpanded = false;
 
+let calendarMonthlyOTPExpanded = false;
+
+let calendarMonthlyOTPRecordsExpanded = false;
+
 let calendarYearlySummaryExpanded = false;
 
 let calendarYearlyDailyExpanded = false;
@@ -79,6 +100,12 @@ let calendarYearlyDailyExpanded = false;
 let calendarYearlySSBExpanded = false;
 
 let calendarYearlyExpensesExpanded = false;
+
+let calendarYearlyOTPExpanded = false;
+
+let calendarYearlyOTPMonthsExpanded = false;
+
+let calendarYearlyOTPRecordsExpanded = false;
 
 let selectedCalendarYear = null;
 
@@ -95,7 +122,19 @@ const MAX_PURCHASE_OPTIONS = 20;
 
 const MAX_MONTHLY_EXPENSES = 20;
 
+let isRecordingOTPPurchase = false;
+
 let selectedMonthlyExpenseIndex = null;
+
+let selectedOTPPurchaseId = null;
+
+let otpEditReturnScreen = null;
+
+let isDeletingOTPPurchase = false;
+
+let otpAllowancePreviewMonth = null;
+
+let otpAllowanceMonthChangePending = false;
 
 function formatCurrency(cents) {
 
@@ -3767,6 +3806,8 @@ function checkDailyDateTransition() {
 
     processYearlyExpenseTransition();
 
+    processOTPMonthlyTransition();
+
     // Update the Yearly Summary selection
 
 if (yearChanged) {
@@ -3846,6 +3887,28 @@ if (yearChanged) {
     lastDailyDateKey = currentDate;
 
     lastDailyMonthKey = currentMonth;
+
+    // Refresh OTP displays
+
+updateOTPMenu();
+
+updateOTPAllowanceSettingsDisplay();
+
+updateOTPRemainingAllowance();
+
+// Refresh OTP allowance preview after a monthly transition
+
+if (
+    monthChanged &&
+    document.getElementById("otpSettingsScreen")
+        .classList.contains("active")
+) {
+
+    updateOTPAllowancePreview();
+
+    showOTPAllowanceMonthChangeWarning();
+
+}
 
 
     // Refresh the Daily Expenses menu
@@ -3934,6 +3997,18 @@ function toggleGlobalCalendar() {
 
     if (!activeScreen) return;
 
+    // Prevent calendar navigation during
+// purchase editing or deletion
+
+if (
+    activeScreen.id === "otpEditScreen" ||
+    activeScreen.id === "otpDeleteScreen"
+) {
+
+    return;
+
+}
+
     if (activeScreen.id === "calendarScreen") {
         closeGlobalCalendar();
         return;
@@ -3964,6 +4039,22 @@ function updateGlobalCalendarButton() {
     const button =
         document.getElementById("globalCalendarButton");
 
+    const activeScreen =
+        document.querySelector(".screen.active");
+
+
+    // Hide calendar button during OTP management
+
+    const hideCalendarButton =
+        activeScreen?.id === "otpEditScreen" ||
+        activeScreen?.id === "otpDeleteScreen";
+
+    button.style.display =
+        hideCalendarButton ? "none" : "";
+
+
+    // Existing calendar button behaviour
+
     const calendarIsOpen =
         document.getElementById("calendarScreen")
             .classList.contains("active");
@@ -3980,6 +4071,7 @@ function updateGlobalCalendarButton() {
 
     button.title =
         calendarIsOpen ? "Close Calendar" : "Calendar";
+
 }
 
 function saveDailyCategoryHistory() {
@@ -4226,6 +4318,20 @@ dayNumber.textContent = day;
 
 button.appendChild(dayNumber);
 
+// Add One Time Purchase indicator
+
+if (hasOTPPurchases(dateKey)) {
+
+    const otpIndicator = document.createElement("span");
+
+    otpIndicator.className = "calendarOTPIndicator";
+
+    otpIndicator.setAttribute("aria-hidden", "true");
+
+    button.appendChild(otpIndicator);
+
+}
+
         if (dateKey === todayKey) {
             button.classList.add("calendarToday");
         }
@@ -4239,14 +4345,19 @@ button.appendChild(dayNumber);
         }
 
         button.setAttribute(
-            "aria-label",
-            date.toLocaleDateString("en-CA", {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric"
-            })
-        );
+    "aria-label",
+    date.toLocaleDateString("en-CA", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric"
+    }) +
+    (
+        hasOTPPurchases(dateKey)
+            ? ", One Time Purchase recorded"
+            : ""
+    )
+);
 
         button.addEventListener("click", () => {
 
@@ -4729,25 +4840,73 @@ function renderCalendarDayDetails(dateKey) {
     );
 
 
-    // Calculate total daily spending
+    // Calculate regular Daily Expense spending
 
-    const totalSpending = records.reduce(
-        (total, activity) => {
+const dailyExpenseSpending = records.reduce(
+    (total, activity) => {
 
-            return total + activity.purchases.reduce(
-                (subtotal, purchase) =>
-                    subtotal + purchase.price,
-                0
-            );
+        return total + activity.purchases.reduce(
+            (subtotal, purchase) =>
+                subtotal + purchase.price,
+            0
+        );
 
-        },
-        0
-    );
+    },
+    0
+);
 
 
-    // Completely unrecorded day
+// Calculate One Time Purchase spending
 
-    if (!hasActivity) {
+const otpSpending = getOTPDailySpending(dateKey);
+
+
+// Calculate combined daily spending
+
+const totalSpending =
+    dailyExpenseSpending + otpSpending;
+
+
+   // No regular Daily Expense activity
+
+if (!hasActivity) {
+
+    if (hasOTPPurchases(dateKey)) {
+
+        addCalendarDetailElement(
+            panel,
+            "h2",
+            "calendarDetailsHeading",
+            "Daily Spending"
+        );
+
+        // Display combined spending total
+
+addCalendarDetailElement(
+    panel,
+    "div",
+    "calendarDetailsTotal",
+    formatCurrency(totalSpending)
+);
+
+addCalendarDetailElement(
+    panel,
+    "div",
+    "calendarDetailsTotalLabel",
+    "Total Recorded Daily Spending"
+);
+
+        addCalendarDetailElement(
+            panel,
+            "p",
+            "calendarDetailsMessage",
+            "No Daily Expense category activity "
+            + "was recorded for this day."
+        );
+
+        renderCalendarDailyOTP(panel, dateKey);
+
+    } else {
 
         addCalendarDetailElement(
             panel,
@@ -4764,8 +4923,10 @@ function renderCalendarDayDetails(dateKey) {
             + "were recorded for this day."
         );
 
-        return;
     }
+
+    return;
+}
 
 
     // Determine heading and message
@@ -5003,7 +5164,12 @@ function renderCalendarDayDetails(dateKey) {
             }
         }
 
-    });
+        });
+
+
+    // Display One Time Purchases
+
+    renderCalendarDailyOTP(panel, dateKey);
 
 }
 
@@ -6103,10 +6269,11 @@ function getCalendarYearlySummaryData(
 
     yearKey = String(yearKey);
 
-    const currentYear = getLocalYearKey();
+    const currentYear =
+        String(getLocalYearKey());
 
 
-    // Retrieve all three accounting systems
+    // Retrieve all four accounting systems
 
     const daily =
         getCalendarYearlyDailyData(yearKey);
@@ -6117,6 +6284,9 @@ function getCalendarYearlySummaryData(
     const yearly =
         getCalendarYearlyExpenseData(yearKey);
 
+    const otp =
+        getCalendarYearlyOTPData(yearKey);
+
 
     // Calculate projected annual budget and expenses
 
@@ -6126,7 +6296,9 @@ function getCalendarYearlySummaryData(
 
         ssb.totalCost +
 
-        yearly.totalCost;
+        yearly.totalCost +
+
+        otp.totalAllowance;
 
 
     // Calculate total accounted spending
@@ -6137,7 +6309,9 @@ function getCalendarYearlySummaryData(
 
         ssb.accountedCost +
 
-        yearly.accountedCost;
+        yearly.accountedCost +
+
+        otp.totalSpent;
 
 
     // Calculate total recorded budget and expenses
@@ -6148,7 +6322,9 @@ function getCalendarYearlySummaryData(
 
         ssb.accountedCost +
 
-        yearly.accountedCost;
+        yearly.accountedCost +
+
+        otp.recordedAllowance;
 
 
     // Calculate future projected budget and expenses
@@ -6157,7 +6333,9 @@ function getCalendarYearlySummaryData(
 
         daily.projectedAllowance +
 
-        ssb.projectedCost;
+        ssb.projectedCost +
+
+        otp.projectedAllowance;
 
 
     // Identify incomplete accounting information
@@ -6168,7 +6346,9 @@ function getCalendarYearlySummaryData(
 
         ssb.hasMissingPrices ||
 
-        yearly.hasMissingPrices;
+        yearly.hasMissingPrices ||
+
+        otp.hasMissingAllowances;
 
 
     // Determine whether the year contains records
@@ -6179,7 +6359,9 @@ function getCalendarYearlySummaryData(
 
         ssb.expenses.length > 0 ||
 
-        yearly.expenses.length > 0;
+        yearly.expenses.length > 0 ||
+
+        otp.hasRecords;
 
 
     // Return the complete annual summary
@@ -6202,6 +6384,8 @@ function getCalendarYearlySummaryData(
         ssb: ssb,
 
         yearly: yearly,
+
+        otp: otp,
 
         projectedAnnualBudget:
             projectedAnnualBudget,
@@ -6281,6 +6465,29 @@ function getCalendarAvailableYears() {
             );
 
         });
+
+
+    // OTP allowance history
+
+    Object.keys(otpAllowanceHistory)
+        .forEach(monthKey => {
+
+            recordedYears.add(
+                Number(monthKey.slice(0, 4))
+            );
+
+        });
+
+
+    // OTP purchase history
+
+    otpPurchases.forEach(purchase => {
+
+        recordedYears.add(
+            Number(purchase.date.slice(0, 4))
+        );
+
+    });
 
 
     // Exclude invalid and future years
@@ -6868,18 +7075,37 @@ function renderCalendarMonthlySummary() {
     }
 
 
-    const data =
-        getCalendarMonthlySummaryData(monthKey);
+    // Combined monthly accounting
+
+const combinedData =
+    getCalendarCombinedMonthlyData(monthKey);
 
 
-    // No historical data
+// Render combined financial overview
 
-    if (data.categories.length === 0) {
+renderCalendarCombinedMonthlyOverview(
+    panel,
+    combinedData
+);
+
+
+// Retrieve existing Daily Expense summary
+
+const data = combinedData.daily;
+
+
+   // No Daily Expense records
+
+if (data.categories.length === 0) {
 
     const ssbData =
         getCalendarMonthlySSBData(monthKey);
 
-    if (ssbData.hasRecords) {
+    const otpData =
+        getCalendarMonthlyOTPData(monthKey);
+
+
+    if (ssbData.hasRecords || otpData.hasRecords) {
 
         addCalendarDetailElement(
             panel,
@@ -6889,6 +7115,8 @@ function renderCalendarMonthlySummary() {
         );
 
         renderCalendarMonthlySSB(panel, monthKey);
+
+        renderCalendarMonthlyOTP(panel, monthKey);
 
     } else {
 
@@ -6904,6 +7132,13 @@ function renderCalendarMonthlySummary() {
     return;
 
 }
+
+addCalendarDetailElement(
+    panel,
+    "h3",
+    "calendarMonthlyDailyHeading",
+    "Daily Expenses"
+);
 
 
     // Total monthly allowance
@@ -7138,6 +7373,8 @@ function renderCalendarMonthlySummary() {
 
     renderCalendarMonthlySSB(panel, monthKey);
 
+    renderCalendarMonthlyOTP(panel, monthKey);
+
 }
 
 function toggleCalendarMonthlySummary() {
@@ -7238,6 +7475,8 @@ function renderCalendarYearlySummary() {
         getLocalYearKey();
 
 
+    // Retrieve all four accounting systems
+
     const data =
         getCalendarYearlySummaryData(yearKey);
 
@@ -7247,12 +7486,12 @@ function renderCalendarYearlySummary() {
     container.innerHTML = "";
 
 
-  // Display accounting year navigation
+    // Display accounting year navigation
 
-renderCalendarYearNavigation(
-    container,
-    yearKey
-);
+    renderCalendarYearNavigation(
+        container,
+        yearKey
+    );
 
 
     // Handle years without accounting records
@@ -7282,20 +7521,37 @@ renderCalendarYearNavigation(
         data
     );
 
+
+    // Daily Expenses
+
     renderCalendarYearlyDaily(
-    container,
-    data.daily
-);
+        container,
+        data.daily
+    );
 
-renderCalendarYearlySSB(
-    container,
-    data.ssb
-);
 
-renderCalendarYearlyExpenses(
-    container,
-    data.yearly
-);
+    // Subscriptions, Services & Bills
+
+    renderCalendarYearlySSB(
+        container,
+        data.ssb
+    );
+
+
+    // Yearly Expenses
+
+    renderCalendarYearlyExpenses(
+        container,
+        data.yearly
+    );
+
+
+    // One Time Purchases
+
+    renderCalendarYearlyOTP(
+        container,
+        data.otp
+    );
 
 }
 
@@ -10131,6 +10387,3939 @@ function renderYearlyExpenses() {
     updateYearlyTotal();
 
 }
+
+/* ========================================
+   ONE TIME PURCHASES - NAVIGATION
+======================================== */
+
+function openOTPSettingsScreen() {
+
+    // Reset allowance preview transition protection
+
+otpAllowancePreviewMonth = null;
+
+clearOTPAllowanceMonthChangeWarning();
+
+    processOTPMonthlyTransition();
+
+updateOTPMenu();
+
+    const allowanceInput =
+        document.getElementById("otpAllowanceInput");
+
+    allowanceInput.value = "";
+
+    allowanceInput.classList.remove(
+        "allowanceInputInvalid"
+    );
+
+    document.getElementById(
+        "otpAllowanceValidationMessage"
+    ).textContent = "";
+
+    document.getElementById(
+        "otpAllowanceTimingPanel"
+    ).hidden = true;
+
+    document.getElementById(
+        "otpAllowancePreviewPanel"
+    ).hidden = true;
+
+    document.getElementById(
+        "saveOTPAllowanceButton"
+    ).disabled = true;
+
+    document.querySelector(
+        'input[name="otpAllowanceTiming"][value="next"]'
+    ).checked = true;
+
+    updateOTPAllowanceSettingsDisplay();
+
+    showScreen("otpSettingsScreen");
+
+}
+
+
+function openOTPPurchaseScreen() {
+
+    processOTPMonthlyTransition();
+
+updateOTPMenu();
+
+if (!hasOTPAllowance()) {
+    return;
+}
+
+    const nameInput =
+        document.getElementById("otpPurchaseNameInput");
+
+    const costInput =
+        document.getElementById("otpPurchaseCostInput");
+
+    nameInput.value = "";
+    costInput.value = "";
+
+    nameInput.classList.remove("otpInputInvalid");
+    costInput.classList.remove("otpInputInvalid");
+
+    document.getElementById(
+        "otpPurchaseValidationMessage"
+    ).textContent = "";
+
+    const successMessage =
+        document.getElementById(
+            "otpPurchaseSuccessMessage"
+        );
+
+    successMessage.textContent = "";
+    successMessage.hidden = true;
+
+    document.getElementById(
+        "confirmOTPPurchaseButton"
+    ).disabled = true;
+
+    updateOTPRemainingAllowance();
+
+    showScreen("otpPurchaseScreen");
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - SAVE FUNCTIONS
+======================================== */
+
+function saveOTPAllowanceSettings() {
+
+    localStorage.setItem(
+        "otpAllowanceSettings",
+        JSON.stringify(otpAllowanceSettings)
+    );
+
+}
+
+
+function saveOTPAllowanceHistory() {
+
+    localStorage.setItem(
+        "otpAllowanceHistory",
+        JSON.stringify(otpAllowanceHistory)
+    );
+
+}
+
+
+function saveOTPPurchases() {
+
+    localStorage.setItem(
+        "otpPurchases",
+        JSON.stringify(otpPurchases)
+    );
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - ACCOUNTING
+======================================== */
+
+function getOTPRegularAllowance() {
+
+    return otpAllowanceSettings.regularAllowance;
+
+}
+
+
+function getOTPMonthlyAllowance(
+    monthKey = getLocalMonthKey()
+) {
+
+    return otpAllowanceHistory[monthKey] ?? null;
+
+}
+
+
+function hasOTPAllowance(
+    monthKey = getLocalMonthKey()
+) {
+
+    return getOTPMonthlyAllowance(monthKey) !== null;
+
+}
+
+
+function getOTPDailyPurchases(
+    dateKey = getLocalDateKey()
+) {
+
+    return otpPurchases.filter(
+        purchase => purchase.date === dateKey
+    );
+
+}
+
+
+function getOTPMonthlyPurchases(
+    monthKey = getLocalMonthKey()
+) {
+
+    return otpPurchases.filter(
+        purchase => purchase.date.slice(0, 7) === monthKey
+    );
+
+}
+
+
+function getOTPDailySpending(
+    dateKey = getLocalDateKey()
+) {
+
+    return getOTPDailyPurchases(dateKey).reduce(
+        (total, purchase) => total + purchase.price,
+        0
+    );
+
+}
+
+
+function getOTPMonthlySpending(
+    monthKey = getLocalMonthKey()
+) {
+
+    return getOTPMonthlyPurchases(monthKey).reduce(
+        (total, purchase) => total + purchase.price,
+        0
+    );
+
+}
+
+
+function getOTPRemainingAllowance(
+    monthKey = getLocalMonthKey()
+) {
+
+    const allowance = getOTPMonthlyAllowance(monthKey);
+
+    if (allowance === null) {
+        return null;
+    }
+
+    return allowance - getOTPMonthlySpending(monthKey);
+
+}
+
+
+function getOTPMonthlyPercentage(
+    monthKey = getLocalMonthKey()
+) {
+
+    const allowance = getOTPMonthlyAllowance(monthKey);
+
+    if (allowance === null || allowance === 0) {
+        return null;
+    }
+
+    const spent = getOTPMonthlySpending(monthKey);
+
+    return (spent / allowance) * 100;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - ALLOWANCE VALIDATION
+======================================== */
+
+function validateOTPAllowanceInput() {
+
+    const input = document.getElementById(
+        "otpAllowanceInput"
+    );
+
+    const message = document.getElementById(
+        "otpAllowanceValidationMessage"
+    );
+
+    const saveButton = document.getElementById(
+        "saveOTPAllowanceButton"
+    );
+
+    const rawValue = input.value.trim();
+
+    // Reset validation state
+
+    input.classList.remove("allowanceInputInvalid");
+
+    message.textContent = "";
+
+    saveButton.disabled = true;
+
+
+    // Empty input
+
+    if (rawValue === "") {
+        return false;
+    }
+
+
+    // Parse allowance into integer cents
+
+    const allowance = parseAllowanceInput(rawValue);
+
+
+    // Invalid allowance
+
+    if (
+        allowance === null ||
+        !Number.isSafeInteger(allowance) ||
+        allowance < 0
+    ) {
+
+        input.classList.add("allowanceInputInvalid");
+
+        message.textContent =
+            "Please enter a valid allowance with up to two decimal places.";
+
+        return false;
+
+    }
+
+
+    // Valid allowance
+
+    saveButton.disabled = false;
+
+    return true;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - ALLOWANCE PREVIEW
+======================================== */
+
+function updateOTPAllowancePreview() {
+
+    const previewMonth = getLocalMonthKey();
+
+
+    if (
+        otpAllowancePreviewMonth !== null &&
+        otpAllowancePreviewMonth !== previewMonth
+    ) {
+
+        processOTPMonthlyTransition();
+
+        updateOTPAllowanceSettingsDisplay();
+
+        showOTPAllowanceMonthChangeWarning();
+
+    }
+
+
+    otpAllowancePreviewMonth = previewMonth;
+
+    const input = document.getElementById(
+        "otpAllowanceInput"
+    );
+
+    const timingPanel = document.getElementById(
+        "otpAllowanceTimingPanel"
+    );
+
+    const previewPanel = document.getElementById(
+        "otpAllowancePreviewPanel"
+    );
+
+    const currentAmount = document.getElementById(
+        "otpPreviewCurrentAmount"
+    );
+
+    const nextAmount = document.getElementById(
+        "otpPreviewNextAmount"
+    );
+
+
+    // Hide panels when input is invalid
+
+    if (!validateOTPAllowanceInput()) {
+
+        timingPanel.hidden = true;
+        previewPanel.hidden = true;
+
+        return;
+
+    }
+
+
+    // Retrieve allowance values
+
+    const newAllowance = parseAllowanceInput(
+        input.value.trim()
+    );
+
+    const currentAllowance =
+        getOTPMonthlyAllowance();
+
+    const isFirstSetup =
+        getOTPRegularAllowance() === null;
+
+
+    // First-time setup does not require timing options
+
+    timingPanel.hidden = isFirstSetup;
+
+
+    // Determine when the change takes effect
+
+    const selectedTiming = document.querySelector(
+        'input[name="otpAllowanceTiming"]:checked'
+    ).value;
+
+    const applyImmediately =
+        isFirstSetup || selectedTiming === "current";
+
+
+    // Calculate preview amounts
+
+    const previewCurrentAllowance =
+        applyImmediately
+            ? newAllowance
+            : currentAllowance;
+
+
+    // Update preview display
+
+    currentAmount.textContent =
+        previewCurrentAllowance === null
+            ? "Not set"
+            : formatCurrency(previewCurrentAllowance);
+
+    nextAmount.textContent =
+        formatCurrency(newAllowance);
+
+    previewPanel.hidden = false;
+
+}
+
+function updateOTPAllowanceSettingsDisplay() {
+
+    const currentAllowance =
+        getOTPMonthlyAllowance();
+
+    const regularAllowance =
+        getOTPRegularAllowance();
+
+    const currentDisplay = document.getElementById(
+        "otpCurrentAllowance"
+    );
+
+    const regularInfo = document.getElementById(
+        "otpRegularAllowanceInfo"
+    );
+
+
+    // Current month's allowance
+
+    currentDisplay.textContent =
+        currentAllowance === null
+            ? "Not set"
+            : formatCurrency(currentAllowance);
+
+
+    // Display scheduled allowance changes
+
+    if (
+        regularAllowance !== null &&
+        regularAllowance !== currentAllowance
+    ) {
+
+        regularInfo.textContent =
+            "Starting next month: " +
+            formatCurrency(regularAllowance);
+
+        regularInfo.hidden = false;
+
+    } else {
+
+        regularInfo.textContent = "";
+
+        regularInfo.hidden = true;
+
+    }
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - MONTHLY SNAPSHOTS
+======================================== */
+
+function createOTPMonthlyAllowanceSnapshot(monthKey) {
+
+    if (
+        Object.prototype.hasOwnProperty.call(
+            otpAllowanceHistory,
+            monthKey
+        )
+    ) {
+        return;
+    }
+
+    const regularAllowance =
+        getOTPRegularAllowance();
+
+    if (regularAllowance === null) {
+        return;
+    }
+
+    otpAllowanceHistory[monthKey] =
+        regularAllowance;
+
+}
+
+
+function processOTPMonthlyTransition() {
+
+    const currentMonth = getLocalMonthKey();
+
+    const regularAllowance =
+        getOTPRegularAllowance();
+
+    const lastProcessedMonth =
+        otpAllowanceSettings.lastProcessedMonth;
+
+
+    // No allowance configured
+
+    if (regularAllowance === null) {
+        return;
+    }
+
+
+    // First monthly snapshot
+
+    if (lastProcessedMonth === null) {
+
+        createOTPMonthlyAllowanceSnapshot(
+            currentMonth
+        );
+
+        otpAllowanceSettings.lastProcessedMonth =
+            currentMonth;
+
+    }
+
+
+    // Process any missed months
+
+    else if (lastProcessedMonth < currentMonth) {
+
+        let monthKey = getNextMonthKey(
+            lastProcessedMonth
+        );
+
+        while (monthKey <= currentMonth) {
+
+            createOTPMonthlyAllowanceSnapshot(
+                monthKey
+            );
+
+            monthKey = getNextMonthKey(monthKey);
+
+        }
+
+        otpAllowanceSettings.lastProcessedMonth =
+            currentMonth;
+
+    }
+
+
+    saveOTPAllowanceHistory();
+
+    saveOTPAllowanceSettings();
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - SAVE ALLOWANCE
+======================================== */
+
+function saveOTPAllowance() {
+
+    // Protect against a stale allowance preview
+
+if (
+    otpAllowancePreviewMonth !== getLocalMonthKey()
+) {
+
+    processOTPMonthlyTransition();
+
+    updateOTPAllowanceSettingsDisplay();
+
+    updateOTPAllowancePreview();
+
+    showOTPAllowanceMonthChangeWarning();
+
+    return;
+
+}
+
+
+// Require acknowledgement after a month change
+
+if (otpAllowanceMonthChangePending) {
+
+    clearOTPAllowanceMonthChangeWarning();
+
+    return;
+
+}
+
+    if (!validateOTPAllowanceInput()) {
+        return;
+    }
+
+
+    // Process elapsed months using the old allowance
+
+    processOTPMonthlyTransition();
+
+
+    // Retrieve the new allowance
+
+    const input = document.getElementById(
+        "otpAllowanceInput"
+    );
+
+    const newAllowance = parseAllowanceInput(
+        input.value.trim()
+    );
+
+    const currentMonth = getLocalMonthKey();
+
+    const isFirstSetup =
+        getOTPRegularAllowance() === null;
+
+
+    // Determine effective date
+
+    const selectedTiming = document.querySelector(
+        'input[name="otpAllowanceTiming"]:checked'
+    ).value;
+
+    const applyImmediately =
+        isFirstSetup || selectedTiming === "current";
+
+
+    // Update the regular allowance
+
+    otpAllowanceSettings.regularAllowance =
+        newAllowance;
+
+
+    // Update the current month when applicable
+
+    if (applyImmediately) {
+
+        otpAllowanceHistory[currentMonth] =
+            newAllowance;
+
+    }
+
+
+    // Record the processed month
+
+    otpAllowanceSettings.lastProcessedMonth =
+        currentMonth;
+
+
+    // Permanently save allowance information
+
+    saveOTPAllowanceSettings();
+
+saveOTPAllowanceHistory();
+
+
+// Refresh OTP displays
+
+refreshOTPDisplays();
+
+
+// Reset and refresh the settings screen
+
+openOTPSettingsScreen();
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - DISPLAY FUNCTIONS
+======================================== */
+
+function updateOTPMenu() {
+
+    const recordButton = document.getElementById(
+        "recordOTPButton"
+    );
+
+    const requiredMessage = document.getElementById(
+        "otpAllowanceRequiredMessage"
+    );
+
+    const allowanceConfigured = hasOTPAllowance();
+
+    recordButton.disabled = !allowanceConfigured;
+
+    requiredMessage.hidden = allowanceConfigured;
+
+}
+
+function updateOTPRemainingAllowance() {
+
+    const display = document.getElementById(
+        "otpRemainingAllowance"
+    );
+
+    const remaining = getOTPRemainingAllowance();
+
+
+    // Reset previous colour styling
+
+    display.classList.remove(
+        "budgetRemaining",
+        "budgetReached",
+        "budgetExceeded",
+        "budgetUnset"
+    );
+
+
+    // No allowance configured
+
+    if (remaining === null) {
+
+        display.textContent = "Not set";
+
+        display.classList.add("budgetUnset");
+
+        return;
+
+    }
+
+
+    // Display remaining allowance
+
+    display.textContent = formatCurrency(remaining);
+
+
+    // Apply appropriate colour
+
+    if (remaining > 0) {
+
+        display.classList.add("budgetRemaining");
+
+    } else if (remaining === 0) {
+
+        display.classList.add("budgetReached");
+
+    } else {
+
+        display.classList.add("budgetExceeded");
+
+    }
+
+}
+
+function refreshOTPDisplays() {
+
+    // Refresh OTP menu and allowance information
+
+    updateOTPMenu();
+
+    updateOTPAllowanceSettingsDisplay();
+
+    updateOTPRemainingAllowance();
+
+
+    // Refresh the Spending Calendar
+
+    renderCalendar();
+
+
+    // Refresh the selected calendar date
+
+    renderCalendarDayDetails(
+        selectedCalendarDate
+    );
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - PURCHASE VALIDATION
+======================================== */
+
+function validateOTPPurchaseInput() {
+
+    const nameInput = document.getElementById(
+        "otpPurchaseNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "otpPurchaseCostInput"
+    );
+
+    const message = document.getElementById(
+        "otpPurchaseValidationMessage"
+    );
+
+    const successMessage = document.getElementById(
+        "otpPurchaseSuccessMessage"
+    );
+
+    const recordButton = document.getElementById(
+        "confirmOTPPurchaseButton"
+    );
+
+
+    // Reset validation state
+
+    nameInput.classList.remove("otpInputInvalid");
+
+    costInput.classList.remove("otpInputInvalid");
+
+    message.textContent = "";
+
+    successMessage.textContent = "";
+
+    successMessage.hidden = true;
+
+    recordButton.disabled = true;
+
+
+    // Retrieve input values
+
+    const name = nameInput.value.trim();
+
+    const rawCost = costInput.value.trim();
+
+    const cost = parseAllowanceInput(rawCost);
+
+    const errors = [];
+
+
+    // Validate purchase name
+
+    if (name.length > 100) {
+
+        nameInput.classList.add("otpInputInvalid");
+
+        errors.push(
+            "Purchase name cannot exceed 100 characters."
+        );
+
+    }
+
+
+    // Validate purchase cost
+
+    if (
+        rawCost !== "" &&
+        (
+            cost === null ||
+            !Number.isSafeInteger(cost) ||
+            cost <= 0
+        )
+    ) {
+
+        costInput.classList.add("otpInputInvalid");
+
+        errors.push(
+            "Please enter a valid cost greater than $0.00."
+        );
+
+    }
+
+
+    // Display validation errors
+
+    if (errors.length > 0) {
+
+        message.textContent = errors.join(" ");
+
+        return false;
+
+    }
+
+
+    // Require both fields
+
+    if (name === "" || rawCost === "") {
+
+        return false;
+
+    }
+
+
+    // Require a configured monthly allowance
+
+    if (!hasOTPAllowance()) {
+
+        message.textContent =
+            "Please configure a monthly allowance first.";
+
+        return false;
+
+    }
+
+
+    // Valid purchase
+
+    recordButton.disabled = false;
+
+    return true;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - RECORD PURCHASE
+======================================== */
+
+function recordOTPPurchase() {
+
+    // Prevent overlapping submissions
+
+    if (isRecordingOTPPurchase) {
+        return;
+    }
+
+    isRecordingOTPPurchase = true;
+
+    const nameInput = document.getElementById(
+        "otpPurchaseNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "otpPurchaseCostInput"
+    );
+
+    const recordButton = document.getElementById(
+        "confirmOTPPurchaseButton"
+    );
+
+    const validationMessage = document.getElementById(
+        "otpPurchaseValidationMessage"
+    );
+
+    const successMessage = document.getElementById(
+        "otpPurchaseSuccessMessage"
+    );
+
+    try {
+
+        // Ensure current allowance exists
+
+        processOTPMonthlyTransition();
+
+
+        // Validate purchase information
+
+        if (!validateOTPPurchaseInput()) {
+            return;
+        }
+
+
+        // Disable button during processing
+
+        recordButton.disabled = true;
+
+
+        // Create purchase record
+
+        const purchase = {
+            id: crypto.randomUUID(),
+            date: getLocalDateKey(),
+            name: nameInput.value.trim(),
+            price: parseAllowanceInput(
+                costInput.value.trim()
+            )
+        };
+
+
+        // Add purchase to storage
+
+        otpPurchases.push(purchase);
+
+        try {
+
+            saveOTPPurchases();
+
+        } catch (error) {
+
+            // Remove unsaved purchase
+
+            otpPurchases.pop();
+
+            throw error;
+
+        }
+
+
+        // Clear purchase form
+
+        nameInput.value = "";
+
+        costInput.value = "";
+
+
+        // Reset validation state
+
+        validateOTPPurchaseInput();
+
+
+        // Refresh financial displays
+
+        refreshOTPDisplays();
+
+
+        // Display purchase confirmation
+
+        successMessage.textContent =
+            purchase.name +
+            " — " +
+            formatCurrency(purchase.price) +
+            " recorded successfully!";
+
+        successMessage.hidden = false;
+
+    } catch (error) {
+
+        // Restore validation and allow retry
+        // when the input fields are still populated
+
+        validateOTPPurchaseInput();
+
+        validationMessage.textContent =
+            "An error occurred while processing the purchase. Please check your records before trying again.";
+
+        console.error(
+            "OTP purchase processing failed:",
+            error
+        );
+
+    } finally {
+
+        // Always release the processing lock
+
+        isRecordingOTPPurchase = false;
+
+    }
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - CALENDAR INTEGRATION
+======================================== */
+
+function hasOTPPurchases(dateKey) {
+
+    return getOTPDailyPurchases(dateKey).length > 0;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - DAILY ACCOUNTING
+======================================== */
+
+function getCalendarDailyOTPData(dateKey) {
+
+    // Retrieve purchases for selected date
+
+    const purchases = getOTPDailyPurchases(dateKey);
+
+
+    // Display most recently recorded purchases first
+
+    const sortedPurchases = [...purchases].reverse();
+
+
+    // Calculate total spending
+
+    const totalSpent = purchases.reduce(
+        (total, purchase) => total + purchase.price,
+        0
+    );
+
+
+    // Return daily accounting information
+
+    return {
+        date: dateKey,
+
+        purchases: sortedPurchases,
+
+        purchaseCount: purchases.length,
+
+        totalSpent: totalSpent,
+
+        hasRecords: purchases.length > 0
+    };
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - DAILY DETAILS
+======================================== */
+
+function renderCalendarDailyOTP(parent, dateKey) {
+
+    const data = getCalendarDailyOTPData(dateKey);
+
+
+    // Hide section when no purchases exist
+
+    if (!data.hasRecords) {
+        return;
+    }
+
+
+    // Create OTP section
+
+    const section = document.createElement("div");
+
+    section.className =
+        "calendarDetailsCategory calendarDailyOTPSection";
+
+    parent.appendChild(section);
+
+
+    // Create section header
+
+    const header = document.createElement("div");
+
+    header.className =
+        "calendarDetailsCategoryHeader";
+
+    section.appendChild(header);
+
+
+    // Section title
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarDetailsCategoryName",
+        "One Time Purchases"
+    );
+
+
+    // Total OTP spending
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarDetailsCategoryTotal calendarRedText",
+        formatCurrency(data.totalSpent)
+    );
+
+
+    // Purchase count
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarDetailsCategoryStatus calendarMutedText",
+        data.purchaseCount +
+        (data.purchaseCount === 1
+            ? " purchase"
+            : " purchases")
+    );
+
+
+    // Display individual purchases
+
+data.purchases.forEach(purchase => {
+
+    const row = document.createElement("div");
+
+    row.className =
+        "calendarDetailsPurchase calendarDailyOTPPurchase";
+
+    row.dataset.purchaseId = purchase.id;
+
+    section.appendChild(row);
+
+
+    // Purchase card header
+
+    const purchaseHeader =
+        document.createElement("div");
+
+    purchaseHeader.className =
+        "otpPurchaseCardHeader";
+
+    row.appendChild(purchaseHeader);
+
+
+    // Purchase name
+
+    addCalendarDetailElement(
+        purchaseHeader,
+        "span",
+        "calendarDetailsPurchaseName",
+        purchase.name
+    );
+
+
+    // Pencil button
+
+    purchaseHeader.appendChild(
+        createOTPEditButton(purchase)
+    );
+
+
+    // Purchase cost
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarDetailsPurchasePrice",
+        formatCurrency(purchase.price)
+    );
+
+});
+
+}
+
+/* ========================================
+   ONE TIME PURCHASE - SELECTION
+======================================== */
+
+function getOTPPurchaseById(purchaseId) {
+
+    return otpPurchases.find(
+        purchase => purchase.id === purchaseId
+    ) ?? null;
+
+}
+
+
+function getSelectedOTPPurchase() {
+
+    return getOTPPurchaseById(
+        selectedOTPPurchaseId
+    );
+
+}
+
+
+function formatOTPPurchaseDate(dateKey) {
+
+    const [year, month, day] =
+        dateKey.split("-").map(Number);
+
+    const date = new Date(
+        year,
+        month - 1,
+        day
+    );
+
+    return date.toLocaleDateString("en-CA", {
+        year: "numeric",
+        month: "long",
+        day: "numeric"
+    });
+
+}
+
+function openOTPEditScreen(purchaseId) {
+
+    const purchase =
+        getOTPPurchaseById(purchaseId);
+
+
+    // Prevent opening a nonexistent purchase
+
+    if (!purchase) {
+        return;
+    }
+
+
+    // Remember selected purchase and source screen
+
+    selectedOTPPurchaseId = purchase.id;
+
+    otpEditReturnScreen =
+        document.querySelector(
+            ".screen.active"
+        )?.id || "calendarScreen";
+
+
+    // Retrieve form elements
+
+    const nameInput = document.getElementById(
+        "otpEditNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "otpEditCostInput"
+    );
+
+
+    // Populate purchase information
+
+    document.getElementById(
+        "otpEditPurchaseDate"
+    ).textContent = formatOTPPurchaseDate(
+        purchase.date
+    );
+
+    nameInput.value = purchase.name;
+
+    costInput.value =
+        (purchase.price / 100).toFixed(2);
+
+
+    // Reset validation state
+
+    nameInput.classList.remove(
+        "otpInputInvalid"
+    );
+
+    costInput.classList.remove(
+        "otpInputInvalid"
+    );
+
+    document.getElementById(
+        "otpEditValidationMessage"
+    ).textContent = "";
+
+
+    // Reset success message
+
+    const successMessage =
+        document.getElementById(
+            "otpEditSuccessMessage"
+        );
+
+    successMessage.textContent = "";
+
+    successMessage.hidden = true;
+
+
+    // Disable saving until changes are made
+
+    document.getElementById(
+        "saveOTPEditButton"
+    ).disabled = true;
+
+
+    // Open editing screen
+
+    showScreen("otpEditScreen");
+
+}
+
+function closeOTPEditScreen() {
+
+    const returnScreen =
+        otpEditReturnScreen || "calendarScreen";
+
+    selectedOTPPurchaseId = null;
+
+    otpEditReturnScreen = null;
+
+    showScreen(returnScreen);
+
+}
+
+function createOTPEditButton(purchase) {
+
+    const button =
+        document.createElement("button");
+
+    button.type = "button";
+
+    button.className = "otpEditPurchaseButton";
+
+    button.textContent = "✎";
+
+    button.title = "Edit Purchase";
+
+    button.setAttribute(
+        "aria-label",
+        "Edit purchase: " + purchase.name
+    );
+
+    button.addEventListener("click", event => {
+
+        event.stopPropagation();
+
+        openOTPEditScreen(purchase.id);
+
+    });
+
+    return button;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASE - EDIT VALIDATION
+======================================== */
+
+function validateOTPEditInput() {
+
+    const purchase = getSelectedOTPPurchase();
+
+    const nameInput = document.getElementById(
+        "otpEditNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "otpEditCostInput"
+    );
+
+    const validationMessage =
+        document.getElementById(
+            "otpEditValidationMessage"
+        );
+
+    const successMessage =
+        document.getElementById(
+            "otpEditSuccessMessage"
+        );
+
+    const saveButton = document.getElementById(
+        "saveOTPEditButton"
+    );
+
+
+    // Reset previous validation state
+
+    nameInput.classList.remove("otpInputInvalid");
+
+    costInput.classList.remove("otpInputInvalid");
+
+    validationMessage.textContent = "";
+
+    successMessage.textContent = "";
+
+    successMessage.hidden = true;
+
+    saveButton.disabled = true;
+
+
+    // Ensure the selected purchase still exists
+
+    if (!purchase) {
+
+        validationMessage.textContent =
+            "This purchase could not be found.";
+
+        return false;
+
+    }
+
+
+    // Retrieve and normalize input values
+
+    const name = nameInput.value.trim();
+
+    const rawCost = costInput.value.trim();
+
+    const cost = parseAllowanceInput(rawCost);
+
+    const errors = [];
+
+
+    // Validate purchase name
+
+    if (name.length === 0 || name.length > 100) {
+
+        nameInput.classList.add(
+            "otpInputInvalid"
+        );
+
+        errors.push(
+            "Enter a purchase name between "
+            + "1 and 100 characters."
+        );
+
+    }
+
+
+    // Validate purchase cost
+
+    if (
+        cost === null ||
+        !Number.isSafeInteger(cost) ||
+        cost <= 0
+    ) {
+
+        costInput.classList.add(
+            "otpInputInvalid"
+        );
+
+        errors.push(
+            "Please enter a valid cost "
+            + "greater than $0.00."
+        );
+
+    }
+
+
+    // Display validation errors
+
+    if (errors.length > 0) {
+
+        validationMessage.textContent =
+            errors.join(" ");
+
+        return false;
+
+    }
+
+
+    // Check whether anything has changed
+
+    const hasChanges =
+        name !== purchase.name ||
+        cost !== purchase.price;
+
+
+    if (!hasChanges) {
+
+        return false;
+
+    }
+
+
+    // Valid changes detected
+
+    saveButton.disabled = false;
+
+    return true;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASE - SAVE CHANGES
+======================================== */
+
+function saveOTPPurchaseChanges() {
+
+    // Validate again before saving
+
+    if (!validateOTPEditInput()) {
+        return;
+    }
+
+
+    const purchase = getSelectedOTPPurchase();
+
+    if (!purchase) {
+        return;
+    }
+
+
+    const nameInput = document.getElementById(
+        "otpEditNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "otpEditCostInput"
+    );
+
+    const validationMessage =
+        document.getElementById(
+            "otpEditValidationMessage"
+        );
+
+    const successMessage =
+        document.getElementById(
+            "otpEditSuccessMessage"
+        );
+
+
+    // Retrieve validated changes
+
+    const newName = nameInput.value.trim();
+
+    const newPrice = parseAllowanceInput(
+        costInput.value.trim()
+    );
+
+
+    // Preserve original values
+
+    const originalName = purchase.name;
+
+    const originalPrice = purchase.price;
+
+
+    // Update the existing purchase
+
+    purchase.name = newName;
+
+    purchase.price = newPrice;
+
+
+    // Save changes to permanent storage
+
+    try {
+
+        saveOTPPurchases();
+
+    } catch (error) {
+
+        // Restore original values if saving fails
+
+        purchase.name = originalName;
+
+        purchase.price = originalPrice;
+
+        validateOTPEditInput();
+
+        validationMessage.textContent =
+            "Unable to save purchase changes. "
+            + "Please try again.";
+
+        console.error(
+            "OTP purchase update failed:",
+            error
+        );
+
+        return;
+
+    }
+
+
+    // Normalize displayed input values
+
+    nameInput.value = purchase.name;
+
+    costInput.value =
+        (purchase.price / 100).toFixed(2);
+
+
+    // Reset validation and disable Save Changes
+
+    validateOTPEditInput();
+
+    // Refresh all affected financial displays
+
+refreshOTPDisplays();
+
+
+    // Display success confirmation
+
+    successMessage.textContent =
+        "Purchase updated successfully!";
+
+    successMessage.hidden = false;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASE - DELETE CONFIRMATION
+======================================== */
+
+function openOTPDeleteScreen() {
+
+    const purchase = getSelectedOTPPurchase();
+
+    if (!purchase) {
+
+        return;
+
+    }
+
+
+    // Populate saved purchase information
+
+    document.getElementById(
+        "otpDeletePurchaseName"
+    ).textContent = purchase.name;
+
+    document.getElementById(
+        "otpDeletePurchaseCost"
+    ).textContent = formatCurrency(
+        purchase.price
+    );
+
+    document.getElementById(
+        "otpDeletePurchaseDate"
+    ).textContent = formatOTPPurchaseDate(
+        purchase.date
+    );
+
+
+    // Reset confirmation state
+
+    document.getElementById(
+        "confirmOTPDeleteButton"
+    ).disabled = false;
+
+    document.getElementById(
+        "otpDeleteValidationMessage"
+    ).textContent = "";
+
+
+    // Open confirmation screen
+
+    showScreen("otpDeleteScreen");
+
+}
+
+
+function cancelOTPDelete() {
+
+    if (isDeletingOTPPurchase) {
+        return;
+    }
+
+    if (!getSelectedOTPPurchase()) {
+
+        closeOTPEditScreen();
+
+        return;
+
+    }
+
+    showScreen("otpEditScreen");
+
+}
+
+/* ========================================
+   ONE TIME PURCHASE - PERMANENT DELETION
+======================================== */
+
+function deleteSelectedOTPPurchase() {
+
+    if (isDeletingOTPPurchase) {
+        return;
+    }
+
+    if (
+        !document.getElementById(
+            "otpDeleteScreen"
+        ).classList.contains("active")
+    ) {
+        return;
+    }
+
+
+    const purchase = getSelectedOTPPurchase();
+
+    if (!purchase) {
+
+        closeOTPEditScreen();
+
+        return;
+
+    }
+
+
+    const confirmButton = document.getElementById(
+        "confirmOTPDeleteButton"
+    );
+
+    const validationMessage =
+        document.getElementById(
+            "otpDeleteValidationMessage"
+        );
+
+
+    // Prevent duplicate deletion requests
+
+    isDeletingOTPPurchase = true;
+
+    confirmButton.disabled = true;
+
+    validationMessage.textContent = "";
+
+
+    // Preserve original purchase records
+
+    const originalPurchases = otpPurchases;
+
+
+    try {
+
+        // Remove only the selected purchase
+
+        otpPurchases = otpPurchases.filter(
+            item => item.id !== purchase.id
+        );
+
+
+        // Save updated purchase records
+
+        try {
+
+            saveOTPPurchases();
+
+        } catch (error) {
+
+            // Restore original records if saving fails
+
+            otpPurchases = originalPurchases;
+
+            validationMessage.textContent =
+                "Unable to delete this purchase. "
+                + "Please try again.";
+
+            console.error(
+                "OTP purchase deletion failed:",
+                error
+            );
+
+            return;
+
+        }
+
+        // Refresh all affected financial displays
+
+refreshOTPDisplays();
+
+
+        // Return to the original calendar view
+
+        closeOTPEditScreen();
+
+    } finally {
+
+        isDeletingOTPPurchase = false;
+
+        confirmButton.disabled = false;
+
+    }
+
+}
+
+/* ========================================
+   CALENDAR MONTHLY SUMMARY - OTP DATA
+======================================== */
+
+function getCalendarMonthlyOTPData(
+    monthKey = getLocalMonthKey()
+) {
+
+    const currentMonth = getLocalMonthKey();
+
+    // Future months do not contain monthly records
+
+if (monthKey > currentMonth) {
+
+    return {
+
+        month: monthKey,
+
+        allowance: null,
+
+        totalSpent: 0,
+
+        remaining: null,
+
+        percentage: null,
+
+        purchaseCount: 0,
+
+        purchases: [],
+
+        hasConfiguredAllowance: false,
+
+        hasPurchases: false,
+
+        hasRecords: false,
+
+        isCurrentMonth: false,
+
+        isHistoricalMonth: false,
+
+        isFutureMonth: true
+
+    };
+
+}
+
+
+    // Retrieve monthly allowance
+
+    const allowance =
+        getOTPMonthlyAllowance(monthKey);
+
+
+    // Retrieve monthly purchases
+
+    const purchases =
+        getOTPMonthlyPurchases(monthKey);
+
+
+    // Sort purchases newest first
+
+    const sortedPurchases = [...purchases]
+        .reverse()
+        .sort((a, b) =>
+            b.date.localeCompare(a.date)
+        );
+
+
+    // Retrieve financial calculations
+
+    const totalSpent =
+        getOTPMonthlySpending(monthKey);
+
+    const remaining =
+        getOTPRemainingAllowance(monthKey);
+
+    const percentage =
+        getOTPMonthlyPercentage(monthKey);
+
+
+    // Determine record availability
+
+    const hasConfiguredAllowance =
+        allowance !== null;
+
+    const hasPurchases =
+        purchases.length > 0;
+
+    const hasRecords =
+        hasConfiguredAllowance || hasPurchases;
+
+
+    // Return monthly summary data
+
+    return {
+
+        month: monthKey,
+
+        allowance: allowance,
+
+        totalSpent: totalSpent,
+
+        remaining: remaining,
+
+        percentage: percentage,
+
+        purchaseCount: purchases.length,
+
+        purchases: sortedPurchases,
+
+        hasConfiguredAllowance:
+            hasConfiguredAllowance,
+
+        hasPurchases: hasPurchases,
+
+        hasRecords: hasRecords,
+
+        isCurrentMonth:
+            monthKey === currentMonth,
+
+        isHistoricalMonth:
+            monthKey < currentMonth,
+
+        isFutureMonth:
+            monthKey > currentMonth
+
+    };
+
+}
+
+/* ========================================
+   CALENDAR MONTHLY SUMMARY - OTP SECTION
+======================================== */
+
+function renderCalendarMonthlyOTP(parent, monthKey) {
+
+    const data = getCalendarMonthlyOTPData(monthKey);
+
+
+    // Create main OTP section
+
+    const section = document.createElement("div");
+
+    section.className = "calendarMonthlyOTPSection";
+
+    parent.appendChild(section);
+
+
+    // Create expandable section header
+
+    const header = document.createElement("button");
+
+    header.type = "button";
+
+    header.className = "calendarMonthlyOTPHeader";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(calendarMonthlyOTPExpanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        "calendarMonthlyOTPContent"
+    );
+
+    section.appendChild(header);
+
+
+    // Header title and spending amount
+
+    const heading = document.createElement("div");
+
+    heading.className = "calendarMonthlyOTPHeading";
+
+    header.appendChild(heading);
+
+    addCalendarDetailElement(
+        heading,
+        "div",
+        "calendarMonthlyOTPTitle",
+        "One Time Purchases"
+    );
+
+    addCalendarDetailElement(
+        heading,
+        "div",
+        "calendarMonthlyOTPAmount",
+        formatCurrency(data.totalSpent)
+    );
+
+
+    // Expansion arrow
+
+    const arrow = addCalendarDetailElement(
+        header,
+        "span",
+        "calendarMonthlyOTPArrow",
+        calendarMonthlyOTPExpanded ? "▲" : "▼"
+    );
+
+
+    // Expandable content
+
+    const content = document.createElement("div");
+
+    content.id = "calendarMonthlyOTPContent";
+
+    content.className = "calendarMonthlyOTPContent";
+
+    content.hidden = !calendarMonthlyOTPExpanded;
+
+    section.appendChild(content);
+
+
+    // Expand or collapse the section
+
+    header.addEventListener("click", () => {
+
+        calendarMonthlyOTPExpanded =
+            !calendarMonthlyOTPExpanded;
+
+        content.hidden =
+            !calendarMonthlyOTPExpanded;
+
+        header.setAttribute(
+            "aria-expanded",
+            String(calendarMonthlyOTPExpanded)
+        );
+
+        arrow.textContent =
+            calendarMonthlyOTPExpanded ? "▲" : "▼";
+
+    });
+
+
+    // Monthly allowance
+
+    content.appendChild(
+        createCalendarMonthlyOTPValueRow(
+            "Monthly allowance",
+            data.allowance === null
+                ? "Not set"
+                : formatCurrency(data.allowance)
+        )
+    );
+
+
+   // Total spending
+
+content.appendChild(
+    createCalendarMonthlyOTPValueRow(
+        "Total spent",
+        formatCurrency(data.totalSpent),
+        "calendarMonthlyOTPRed"
+    )
+);
+
+
+    // Remaining allowance
+
+content.appendChild(
+    createCalendarMonthlyOTPValueRow(
+        "Remaining allowance",
+        data.remaining === null
+            ? "N/A"
+            : formatCurrency(data.remaining),
+        getCalendarMonthlyOTPRemainingClass(
+            data.remaining
+        )
+    )
+);
+
+// Monthly allowance progress bar
+
+const progressBar =
+    createCalendarMonthlyOTPProgressBar(data);
+
+if (progressBar) {
+
+    content.appendChild(progressBar);
+
+}
+
+
+// Percentage of allowance used
+
+content.appendChild(
+    createCalendarMonthlyOTPValueRow(
+        "Allowance used",
+        data.percentage === null
+            ? "N/A"
+            : data.percentage.toFixed(1) + "%",
+        getCalendarMonthlyOTPPercentageClass(
+            data.percentage
+        )
+    )
+);
+
+
+    // Purchase count
+
+    content.appendChild(
+        createCalendarMonthlyOTPValueRow(
+            "Purchase count",
+            String(data.purchaseCount)
+        )
+    );
+
+
+    // Unconfigured allowance and empty history
+
+if (!data.hasRecords) {
+
+    addCalendarDetailElement(
+        content,
+        "div",
+        "calendarMonthlyOTPEmpty",
+        "No OTP allowance or purchases " +
+        "recorded for this month."
+    );
+
+}
+
+
+// Expandable purchase records
+
+renderCalendarMonthlyOTPRecords(
+    content,
+    data
+);
+
+}
+
+function createCalendarMonthlyOTPValueRow(
+    label,
+    value,
+    valueClass = ""
+) {
+
+    const row = document.createElement("div");
+
+    row.className = "calendarMonthlyOTPValueRow";
+
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarMonthlyOTPValueLabel",
+        label
+    );
+
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarMonthlyOTPValueAmount " + valueClass,
+        value
+    );
+
+
+    return row;
+
+}
+
+/* ========================================
+   MONTHLY OTP - FINANCIAL STYLING
+======================================== */
+
+function getCalendarMonthlyOTPRemainingClass(
+    remaining
+) {
+
+    if (remaining === null) {
+        return "calendarMonthlyOTPMuted";
+    }
+
+    if (remaining > 0) {
+        return "calendarMonthlyOTPGreen";
+    }
+
+    if (remaining === 0) {
+        return "calendarMonthlyOTPYellow";
+    }
+
+    return "calendarMonthlyOTPRed";
+
+}
+
+
+function getCalendarMonthlyOTPPercentageClass(
+    percentage
+) {
+
+    if (percentage === null) {
+        return "calendarMonthlyOTPMuted";
+    }
+
+    if (percentage >= 75) {
+        return "calendarMonthlyOTPRed";
+    }
+
+    if (percentage >= 50) {
+        return "calendarMonthlyOTPYellow";
+    }
+
+    return "calendarMonthlyOTPGreen";
+
+}
+
+
+function createCalendarMonthlyOTPProgressBar(data) {
+
+    // No progress bar for unconfigured allowances
+
+    if (!data.hasConfiguredAllowance) {
+        return null;
+    }
+
+
+    // Handle zero-dollar allowances
+
+    const percentage = data.allowance === 0
+        ? (data.totalSpent > 0 ? 100 : 0)
+        : data.percentage;
+
+
+    // Prevent progress bar overflow
+
+    const width = Math.min(
+        100,
+        Math.max(0, percentage)
+    );
+
+
+    // Create progress track
+
+    const track = document.createElement("div");
+
+    track.className =
+        "calendarMonthlyOTPProgressTrack";
+
+
+    // Create progress fill
+
+    const fill = document.createElement("div");
+
+    fill.className =
+        "calendarMonthlyOTPProgressFill " +
+        getCalendarMonthlyOTPPercentageClass(
+            percentage
+        );
+
+    fill.style.width = width + "%";
+
+    track.appendChild(fill);
+
+
+    // Accessibility information
+
+    track.setAttribute("role", "progressbar");
+
+    track.setAttribute(
+        "aria-label",
+        "Monthly OTP allowance used"
+    );
+
+    track.setAttribute("aria-valuemin", "0");
+
+    track.setAttribute("aria-valuemax", "100");
+
+    track.setAttribute(
+        "aria-valuenow",
+        String(width)
+    );
+
+    track.setAttribute(
+        "aria-valuetext",
+        data.allowance === 0
+            ? (
+                data.totalSpent > 0
+                    ? "Spending exceeds zero-dollar allowance"
+                    : "Zero-dollar allowance, no spending"
+            )
+            : data.percentage.toFixed(1) +
+                "% of allowance used"
+    );
+
+
+    return track;
+
+}
+
+/* ========================================
+   MONTHLY OTP - PURCHASE RECORD CARDS
+======================================== */
+
+function createCalendarMonthlyOTPPurchaseCard(
+    purchase
+) {
+
+    const card = document.createElement("div");
+
+    card.className =
+        "calendarMonthlyOTPPurchaseCard";
+
+    card.dataset.purchaseId = purchase.id;
+
+
+    // Purchase header
+
+    const header = document.createElement("div");
+
+    header.className =
+        "calendarMonthlyOTPPurchaseHeader";
+
+    card.appendChild(header);
+
+
+    // Purchase date
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarMonthlyOTPPurchaseDate",
+        formatOTPPurchaseDate(purchase.date)
+    );
+
+
+    // Existing purchase editing button
+
+    header.appendChild(
+        createOTPEditButton(purchase)
+    );
+
+
+    // Purchase name
+
+    addCalendarDetailElement(
+        card,
+        "div",
+        "calendarMonthlyOTPPurchaseName",
+        purchase.name
+    );
+
+
+    // Purchase cost
+
+    addCalendarDetailElement(
+        card,
+        "div",
+        "calendarMonthlyOTPPurchasePrice",
+        formatCurrency(purchase.price)
+    );
+
+
+    return card;
+
+}
+
+/* ========================================
+   MONTHLY OTP - PURCHASE RECORDS DROPDOWN
+======================================== */
+
+function renderCalendarMonthlyOTPRecords(
+    parent,
+    data
+) {
+
+    // Main records section
+
+    const section = document.createElement("div");
+
+    section.className =
+        "calendarMonthlyOTPRecords";
+
+    parent.appendChild(section);
+
+
+    // Expandable records header
+
+    const header = document.createElement("button");
+
+    header.type = "button";
+
+    header.className =
+        "calendarMonthlyOTPRecordsHeader";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(calendarMonthlyOTPRecordsExpanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        "calendarMonthlyOTPRecordsContent"
+    );
+
+    section.appendChild(header);
+
+
+    // Records title and count
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarMonthlyOTPRecordsTitle",
+        "Purchase Records (" +
+            data.purchaseCount + ")"
+    );
+
+
+    // Expansion arrow
+
+    const arrow = addCalendarDetailElement(
+        header,
+        "span",
+        "calendarMonthlyOTPRecordsArrow",
+        calendarMonthlyOTPRecordsExpanded
+            ? "▲"
+            : "▼"
+    );
+
+
+    // Expandable records container
+
+    const content = document.createElement("div");
+
+    content.id =
+        "calendarMonthlyOTPRecordsContent";
+
+    content.className =
+        "calendarMonthlyOTPRecordsContent";
+
+    content.hidden =
+        !calendarMonthlyOTPRecordsExpanded;
+
+    section.appendChild(content);
+
+
+    // Expand or collapse records
+
+    header.addEventListener("click", () => {
+
+        calendarMonthlyOTPRecordsExpanded =
+            !calendarMonthlyOTPRecordsExpanded;
+
+        content.hidden =
+            !calendarMonthlyOTPRecordsExpanded;
+
+        header.setAttribute(
+            "aria-expanded",
+            String(
+                calendarMonthlyOTPRecordsExpanded
+            )
+        );
+
+        arrow.textContent =
+            calendarMonthlyOTPRecordsExpanded
+                ? "▲"
+                : "▼";
+
+    });
+
+
+    // Handle empty purchase records
+
+    if (!data.hasPurchases) {
+
+        addCalendarDetailElement(
+            content,
+            "div",
+            "calendarMonthlyOTPEmpty",
+            "No purchases recorded this month."
+        );
+
+        return;
+
+    }
+
+
+    // Render individual purchase cards
+
+    data.purchases.forEach(purchase => {
+
+        content.appendChild(
+            createCalendarMonthlyOTPPurchaseCard(
+                purchase
+            )
+        );
+
+    });
+
+}
+
+/* ========================================
+   CALENDAR - COMBINED MONTHLY ACCOUNTING
+======================================== */
+
+function getCalendarCombinedMonthlyData(
+    monthKey = getLocalMonthKey()
+) {
+
+    // Retrieve individual expense summaries
+
+    const daily =
+        getCalendarMonthlySummaryData(monthKey);
+
+    const ssb =
+        getCalendarMonthlySSBData(monthKey);
+
+    const otp =
+        getCalendarMonthlyOTPData(monthKey);
+
+
+    // Calculate combined monthly budget
+
+    const totalMonthlyBudget =
+        daily.totalAllowance +
+        ssb.total +
+        (otp.allowance ?? 0);
+
+
+    // Calculate combined accounted spending
+
+    const totalAccountedSpending =
+        daily.totalSpent +
+        ssb.total +
+        otp.totalSpent;
+
+
+    // Determine whether allowances are missing
+
+    const hasMissingAllowances =
+        daily.hasMissingAllowances ||
+        (
+            otp.hasRecords &&
+            !otp.hasConfiguredAllowance
+        );
+
+
+    // Determine whether monthly records exist
+
+    const hasRecords =
+        daily.categories.length > 0 ||
+        ssb.hasRecords ||
+        otp.hasRecords;
+
+
+    return {
+
+        month: monthKey,
+
+        daily: daily,
+
+        ssb: ssb,
+
+        otp: otp,
+
+        totalMonthlyBudget:
+            totalMonthlyBudget,
+
+        totalAccountedSpending:
+            totalAccountedSpending,
+
+        hasMissingAllowances:
+            hasMissingAllowances,
+
+        hasRecords: hasRecords
+
+    };
+
+}
+
+/* ========================================
+   CALENDAR - COMBINED MONTHLY OVERVIEW
+======================================== */
+
+function renderCalendarCombinedMonthlyOverview(
+    parent,
+    data
+) {
+
+    if (!data.hasRecords) return;
+
+
+    // Main overview panel
+
+    const section = document.createElement("div");
+
+    section.className =
+        "calendarCombinedMonthlyOverview";
+
+    parent.appendChild(section);
+
+
+    // Combined monthly budget
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarCombinedMonthlyLabel",
+        data.hasMissingAllowances
+            ? "Total Known Monthly Budget & Expenses"
+            : "Total Monthly Budget & Expenses"
+    );
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarCombinedMonthlyBudget",
+        formatCurrency(data.totalMonthlyBudget)
+    );
+
+
+    // Divider
+
+    const divider = document.createElement("div");
+
+    divider.className =
+        "calendarCombinedMonthlyDivider";
+
+    section.appendChild(divider);
+
+
+    // Combined accounted spending
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarCombinedMonthlyLabel",
+        "Total Accounted Spending"
+    );
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarCombinedMonthlySpending",
+        formatCurrency(data.totalAccountedSpending)
+    );
+
+
+    // Accounting explanation
+
+    addCalendarDetailElement(
+        section,
+        "div",
+        "calendarCombinedMonthlyDescription",
+        "Recorded purchases and accounted " +
+        "monthly expenses."
+    );
+
+
+    // Missing allowance warning
+
+    if (data.hasMissingAllowances) {
+
+        addCalendarDetailElement(
+            section,
+            "div",
+            "calendarCombinedMonthlyWarning",
+            "Some allowances are not configured. " +
+            "Budget totals may be incomplete."
+        );
+
+    }
+
+}
+
+/* ========================================
+   OTP - YEARLY PURCHASE ACCOUNTING
+======================================== */
+
+function getOTPYearlyPurchases(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentDate =
+        getLocalDateKey();
+
+
+    return otpPurchases.filter(
+
+        purchase =>
+
+            purchase.date.slice(0, 4) === yearKey &&
+
+            purchase.date <= currentDate
+
+    );
+
+}
+
+
+function getOTPYearlySpending(
+    yearKey = getLocalYearKey()
+) {
+
+    return getOTPYearlyPurchases(yearKey)
+        .reduce(
+            (total, purchase) =>
+                total + purchase.price,
+            0
+        );
+
+}
+
+/* ========================================
+   OTP - ANNUAL MONTHLY BREAKDOWN
+======================================== */
+
+function getOTPYearlyMonthlyBreakdown(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentMonth = getLocalMonthKey();
+
+    const currentYear =
+    String(getLocalYearKey());
+
+const isFutureYear =
+    yearKey > currentYear;
+
+    const regularAllowance =
+        getOTPRegularAllowance();
+
+    const months = [];
+
+
+    for (let month = 1; month <= 12; month++) {
+
+        const monthKey =
+            yearKey + "-" +
+            String(month).padStart(2, "0");
+
+
+        const isFutureMonth =
+            monthKey > currentMonth;
+
+        const isCurrentMonth =
+            monthKey === currentMonth;
+
+        const isHistoricalMonth =
+            monthKey < currentMonth;
+
+
+        // Determine monthly allowance
+
+        const allowance = isFutureYear
+    ? null
+    : isFutureMonth
+        ? regularAllowance
+        : getOTPMonthlyAllowance(monthKey);
+
+
+        // Future spending is never projected
+
+        const monthlyPurchases = isFutureMonth
+    ? []
+    : getOTPMonthlyPurchases(monthKey)
+        .filter(
+            purchase =>
+                purchase.date <= getLocalDateKey()
+        );
+
+
+const totalSpent = monthlyPurchases.reduce(
+
+    (total, purchase) =>
+        total + purchase.price,
+
+    0
+
+);
+
+
+const purchaseCount =
+    monthlyPurchases.length;
+
+
+        const hasConfiguredAllowance =
+            allowance !== null;
+
+
+        const hasPurchases =
+            purchaseCount > 0;
+
+
+        const hasRecords =
+            !isFutureMonth &&
+            (
+                hasConfiguredAllowance ||
+                hasPurchases
+            );
+
+
+        const isProjected =
+            isFutureMonth &&
+            hasConfiguredAllowance;
+
+
+        // Remaining monthly allowance
+
+        const remaining =
+            isFutureMonth ||
+            allowance === null
+                ? null
+                : allowance - totalSpent;
+
+
+        // Monthly allowance percentage
+
+        const percentage =
+            isFutureMonth ||
+            allowance === null ||
+            allowance === 0
+                ? null
+                : totalSpent / allowance * 100;
+
+
+        months.push({
+
+            month: monthKey,
+
+            monthNumber: month,
+
+            allowance: allowance,
+
+            totalSpent: totalSpent,
+
+            remaining: remaining,
+
+            percentage: percentage,
+
+            purchaseCount: purchaseCount,
+
+            hasConfiguredAllowance:
+                hasConfiguredAllowance,
+
+            hasPurchases: hasPurchases,
+
+            hasRecords: hasRecords,
+
+            isProjected: isProjected,
+
+            isCurrentMonth: isCurrentMonth,
+
+            isHistoricalMonth: isHistoricalMonth,
+
+            isFutureMonth: isFutureMonth
+
+        });
+
+    }
+
+
+    return months;
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP ACCOUNTING
+======================================== */
+
+function getCalendarYearlyOTPData(
+    yearKey = getLocalYearKey()
+) {
+
+    yearKey = String(yearKey);
+
+    const currentYear =
+        String(getLocalYearKey());
+
+    const currentMonth =
+        getLocalMonthKey();
+
+
+    const isCurrentYear =
+        yearKey === currentYear;
+
+    const isHistoricalYear =
+        yearKey < currentYear;
+
+    const isFutureYear =
+        yearKey > currentYear;
+
+
+    // Retrieve monthly breakdown
+
+    const months =
+        getOTPYearlyMonthlyBreakdown(yearKey);
+
+
+    // Retrieve actual annual purchases
+
+    const purchases =
+        getOTPYearlyPurchases(yearKey)
+            .filter(
+                purchase =>
+                    purchase.date.slice(0, 7)
+                        <= currentMonth
+            );
+
+
+    // Sort purchases newest first
+
+    const sortedPurchases =
+        [...purchases]
+            .reverse()
+            .sort(
+                (a, b) =>
+                    b.date.localeCompare(a.date)
+            );
+
+
+    // Recorded monthly allowances
+
+    const recordedAllowance =
+        months.reduce(
+            (total, month) =>
+                total + (
+                    !month.isFutureMonth
+                        ? month.allowance ?? 0
+                        : 0
+                ),
+            0
+        );
+
+
+    // Projected future allowances
+
+    const projectedAllowance =
+        isFutureYear
+            ? 0
+            : months.reduce(
+                (total, month) =>
+                    total + (
+                        month.isProjected
+                            ? month.allowance ?? 0
+                            : 0
+                    ),
+                0
+            );
+
+
+    // Total annual allowance
+
+    const totalAllowance =
+        recordedAllowance +
+        projectedAllowance;
+
+
+    // Actual annual spending
+
+    const totalSpent =
+        purchases.reduce(
+            (total, purchase) =>
+                total + purchase.price,
+            0
+        );
+
+
+    // Count recorded allowance months
+
+    const recordedMonthCount =
+        months.filter(
+            month =>
+                !month.isFutureMonth &&
+                month.hasConfiguredAllowance
+        ).length;
+
+
+    // Count projected allowance months
+
+    const projectedMonthCount =
+        isFutureYear
+            ? 0
+            : months.filter(
+                month => month.isProjected
+            ).length;
+
+
+    // Determine allowance configuration
+
+    const hasConfiguredAllowance =
+        recordedMonthCount > 0 ||
+        projectedMonthCount > 0;
+
+
+    // Detect missing allowances
+
+    const hasMissingAllowances =
+        months.some(
+            month =>
+                !month.isFutureMonth &&
+                month.hasPurchases &&
+                !month.hasConfiguredAllowance
+        );
+
+
+    // Calculate annual remaining
+
+    const remaining =
+        hasConfiguredAllowance
+            ? totalAllowance - totalSpent
+            : null;
+
+
+    // Calculate annual percentage
+
+    const percentage =
+        !hasConfiguredAllowance ||
+        totalAllowance === 0
+            ? null
+            : totalSpent / totalAllowance * 100;
+
+
+    // Determine record availability
+
+    const hasPurchases =
+        purchases.length > 0;
+
+
+    const hasRecordedData =
+        months.some(
+            month => month.hasRecords
+        );
+
+
+    const hasRecords =
+        !isFutureYear &&
+        (
+            hasRecordedData ||
+            projectedMonthCount > 0
+        );
+
+
+    return {
+
+        year: yearKey,
+
+        months: months,
+
+        recordedAllowance:
+            recordedAllowance,
+
+        projectedAllowance:
+            projectedAllowance,
+
+        totalAllowance:
+            totalAllowance,
+
+        totalSpent: totalSpent,
+
+        remaining: remaining,
+
+        percentage: percentage,
+
+        recordedMonthCount:
+            recordedMonthCount,
+
+        projectedMonthCount:
+            projectedMonthCount,
+
+        purchaseCount:
+            purchases.length,
+
+        purchases:
+            sortedPurchases,
+
+        hasConfiguredAllowance:
+            hasConfiguredAllowance,
+
+        hasMissingAllowances:
+            hasMissingAllowances,
+
+        hasPurchases:
+            hasPurchases,
+
+        hasRecordedData:
+            hasRecordedData,
+
+        hasRecords:
+            hasRecords,
+
+        isCurrentYear:
+            isCurrentYear,
+
+        isHistoricalYear:
+            isHistoricalYear,
+
+        isFutureYear:
+            isFutureYear
+
+    };
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP SECTION
+======================================== */
+
+function renderCalendarYearlyOTP(
+    parent,
+    data
+) {
+
+    // Create main section
+
+    const section =
+        document.createElement("div");
+
+    section.className =
+        "calendarYearlyOTPSection";
+
+    parent.appendChild(section);
+
+
+    // Expandable header
+
+    const header =
+        document.createElement("button");
+
+    header.type = "button";
+
+    header.className =
+        "calendarYearlyOTPHeader";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(calendarYearlyOTPExpanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        "calendarYearlyOTPContent"
+    );
+
+    section.appendChild(header);
+
+
+    // Header title and spending
+
+    const heading =
+        document.createElement("div");
+
+    heading.className =
+        "calendarYearlyOTPHeading";
+
+    header.appendChild(heading);
+
+
+    addCalendarDetailElement(
+        heading,
+        "div",
+        "calendarYearlyOTPTitle",
+        "One Time Purchases"
+    );
+
+
+    addCalendarDetailElement(
+        heading,
+        "div",
+        "calendarYearlyOTPAmount",
+        formatCurrency(data.totalSpent)
+    );
+
+
+    // Expansion arrow
+
+    const arrow =
+        addCalendarDetailElement(
+            header,
+            "span",
+            "calendarYearlyOTPArrow",
+            calendarYearlyOTPExpanded
+                ? "▲"
+                : "▼"
+        );
+
+
+    // Expandable content
+
+    const content =
+        document.createElement("div");
+
+    content.id =
+        "calendarYearlyOTPContent";
+
+    content.className =
+        "calendarYearlyOTPContent";
+
+    content.hidden =
+        !calendarYearlyOTPExpanded;
+
+    section.appendChild(content);
+
+
+    // Handle expansion
+
+    header.addEventListener("click", () => {
+
+        calendarYearlyOTPExpanded =
+            !calendarYearlyOTPExpanded;
+
+        content.hidden =
+            !calendarYearlyOTPExpanded;
+
+        header.setAttribute(
+            "aria-expanded",
+            String(calendarYearlyOTPExpanded)
+        );
+
+        arrow.textContent =
+            calendarYearlyOTPExpanded
+                ? "▲"
+                : "▼";
+
+    });
+
+
+    // Annual allowance
+
+    content.appendChild(
+
+        createCalendarYearlyOTPValueRow(
+
+            data.isCurrentYear
+                ? "Projected annual allowance"
+                : "Annual allowance",
+
+            data.hasConfiguredAllowance
+                ? formatCurrency(
+                    data.totalAllowance
+                )
+                : "Not set"
+
+        )
+
+    );
+
+
+    // Recorded and projected allowances
+
+    if (data.isCurrentYear) {
+
+        content.appendChild(
+
+            createCalendarYearlyOTPValueRow(
+                "Recorded allowances",
+                formatCurrency(
+                    data.recordedAllowance
+                )
+            )
+
+        );
+
+
+        content.appendChild(
+
+            createCalendarYearlyOTPValueRow(
+                "Future projected allowances",
+                formatCurrency(
+                    data.projectedAllowance
+                )
+            )
+
+        );
+
+    }
+
+
+   // Total annual spending
+
+content.appendChild(
+
+    createCalendarYearlyOTPValueRow(
+        "Total spent",
+        formatCurrency(data.totalSpent),
+        "calendarYearlyOTPRed"
+    )
+
+);
+
+
+    // Remaining annual allowance
+
+content.appendChild(
+
+    createCalendarYearlyOTPValueRow(
+
+        data.isCurrentYear
+            ? "Projected annual remaining"
+            : "Annual remaining",
+
+        data.remaining === null
+            ? "N/A"
+            : formatCurrency(data.remaining),
+
+        getCalendarYearlyOTPRemainingClass(
+            data.remaining
+        )
+
+    )
+
+);
+
+// Annual allowance progress bar
+
+const progressBar =
+    createCalendarYearlyProgressBar(
+
+        data.totalSpent,
+
+        data.totalAllowance,
+
+        data.hasConfiguredAllowance
+
+    );
+
+
+if (progressBar) {
+
+    content.appendChild(progressBar);
+
+}
+
+
+// Annual allowance usage percentage
+
+content.appendChild(
+
+    createCalendarYearlyOTPValueRow(
+
+        "Annual allowance used",
+
+        data.percentage === null
+            ? "N/A"
+            : data.percentage.toFixed(1) + "%",
+
+        getCalendarYearlyOTPPercentageClass(
+            data.percentage
+        )
+
+    )
+
+);
+
+
+    // Projection explanation
+
+    if (
+        data.isCurrentYear &&
+        data.projectedMonthCount > 0
+    ) {
+
+        addCalendarDetailElement(
+            content,
+            "div",
+            "calendarYearlyOTPDescription",
+            "Annual remaining includes future " +
+            "allowances and is not available " +
+            "to spend today."
+        );
+
+    }
+
+
+    // Missing allowance warning
+
+    if (data.hasMissingAllowances) {
+
+        addCalendarDetailElement(
+            content,
+            "div",
+            "calendarYearlyOTPWarning",
+            "Some monthly allowances are missing. " +
+            "Annual totals may be incomplete."
+        );
+
+    }
+
+
+    // Empty record state
+
+    if (!data.hasRecords) {
+
+        addCalendarDetailElement(
+            content,
+            "div",
+            "calendarYearlyOTPEmpty",
+            "No OTP allowances or purchases " +
+            "recorded for this year."
+        );
+
+    }
+
+    // Monthly breakdown
+
+renderCalendarYearlyOTPMonths(
+    content,
+    data
+);
+
+
+// Annual purchase records
+
+renderCalendarYearlyOTPRecords(
+    content,
+    data
+);
+
+}
+
+function createCalendarYearlyOTPValueRow(
+    label,
+    value,
+    valueClass = ""
+) {
+
+    const row =
+        document.createElement("div");
+
+    row.className =
+        "calendarYearlyOTPValueRow";
+
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarYearlyOTPValueLabel",
+        label
+    );
+
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarYearlyOTPValueAmount " +
+            valueClass,
+        value
+    );
+
+
+    return row;
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP COLOUR HELPERS
+======================================== */
+
+function getCalendarYearlyOTPRemainingClass(
+    remaining
+) {
+
+    if (remaining === null) {
+
+        return "calendarYearlyOTPMuted";
+
+    }
+
+
+    if (remaining > 0) {
+
+        return "calendarYearlyOTPGreen";
+
+    }
+
+
+    if (remaining === 0) {
+
+        return "calendarYearlyOTPYellow";
+
+    }
+
+
+    return "calendarYearlyOTPRed";
+
+}
+
+
+function getCalendarYearlyOTPPercentageClass(
+    percentage
+) {
+
+    if (percentage === null) {
+
+        return "calendarYearlyOTPMuted";
+
+    }
+
+
+    if (percentage >= 75) {
+
+        return "calendarYearlyOTPRed";
+
+    }
+
+
+    if (percentage >= 50) {
+
+        return "calendarYearlyOTPYellow";
+
+    }
+
+
+    return "calendarYearlyOTPGreen";
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP DROPDOWN HELPER
+======================================== */
+
+function createCalendarYearlyOTPDropdown(
+    parent,
+    title,
+    contentId,
+    expanded,
+    onToggle
+) {
+
+    const section =
+        document.createElement("div");
+
+    section.className =
+        "calendarYearlyOTPDropdown";
+
+    parent.appendChild(section);
+
+
+    const header =
+        document.createElement("button");
+
+    header.type = "button";
+
+    header.className =
+        "calendarYearlyOTPDropdownHeader";
+
+    header.setAttribute(
+        "aria-expanded",
+        String(expanded)
+    );
+
+    header.setAttribute(
+        "aria-controls",
+        contentId
+    );
+
+    section.appendChild(header);
+
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarYearlyOTPDropdownTitle",
+        title
+    );
+
+
+    const arrow =
+        addCalendarDetailElement(
+            header,
+            "span",
+            "calendarYearlyOTPDropdownArrow",
+            expanded ? "▲" : "▼"
+        );
+
+
+    const content =
+        document.createElement("div");
+
+    content.id = contentId;
+
+    content.className =
+        "calendarYearlyOTPDropdownContent";
+
+    content.hidden = !expanded;
+
+    section.appendChild(content);
+
+
+    header.addEventListener("click", () => {
+
+        expanded = !expanded;
+
+        content.hidden = !expanded;
+
+        header.setAttribute(
+            "aria-expanded",
+            String(expanded)
+        );
+
+        arrow.textContent =
+            expanded ? "▲" : "▼";
+
+        onToggle(expanded);
+
+    });
+
+
+    return content;
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP MONTH CARDS
+======================================== */
+
+function createCalendarYearlyOTPMonthCard(
+    month
+) {
+
+    const card =
+        document.createElement("div");
+
+    card.className =
+        "calendarYearlyOTPMonthCard";
+
+    card.dataset.month = month.month;
+
+
+    // Month header
+
+    const header =
+        document.createElement("div");
+
+    header.className =
+        "calendarYearlyOTPMonthHeader";
+
+    card.appendChild(header);
+
+
+    const monthName =
+        new Date(
+            2000,
+            month.monthNumber - 1,
+            1
+        ).toLocaleDateString("en-CA", {
+            month: "long"
+        });
+
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarYearlyOTPMonthName",
+        monthName
+    );
+
+
+    // Determine month status
+
+    let status = "No records";
+
+
+    if (month.isFutureMonth) {
+
+        status = month.isProjected
+            ? "Projected"
+            : "Not configured";
+
+    } else if (month.isCurrentMonth) {
+
+        status = "Current";
+
+    } else if (month.hasRecords) {
+
+        status = "Recorded";
+
+    }
+
+
+    addCalendarDetailElement(
+        header,
+        "span",
+        "calendarYearlyOTPMonthStatus",
+        status
+    );
+
+
+    // Monthly allowance
+
+    card.appendChild(
+
+        createCalendarYearlyOTPValueRow(
+
+            "Allowance",
+
+            month.allowance === null
+                ? "Not set"
+                : formatCurrency(
+                    month.allowance
+                )
+
+        )
+
+    );
+
+
+    // Monthly spending
+
+    card.appendChild(
+
+        createCalendarYearlyOTPValueRow(
+
+            "Spent",
+
+            month.isFutureMonth ||
+            !month.hasRecords
+                ? "—"
+                : formatCurrency(
+                    month.totalSpent
+                ),
+
+            month.isFutureMonth ||
+            !month.hasRecords
+                ? "calendarYearlyOTPMuted"
+                : "calendarYearlyOTPRed"
+
+        )
+
+    );
+
+
+    // Future and empty months stop here
+
+    if (
+        month.isFutureMonth ||
+        !month.hasRecords
+    ) {
+
+        return card;
+
+    }
+
+
+    // Remaining monthly allowance
+
+    card.appendChild(
+
+        createCalendarYearlyOTPValueRow(
+
+            "Remaining",
+
+            month.remaining === null
+                ? "N/A"
+                : formatCurrency(
+                    month.remaining
+                ),
+
+            getCalendarYearlyOTPRemainingClass(
+                month.remaining
+            )
+
+        )
+
+    );
+
+
+    // Monthly progress bar
+
+    const progressBar =
+        createCalendarYearlyProgressBar(
+
+            month.totalSpent,
+
+            month.allowance ?? 0,
+
+            month.hasConfiguredAllowance
+
+        );
+
+
+    if (progressBar) {
+
+        card.appendChild(progressBar);
+
+    }
+
+
+    return card;
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP MONTHLY BREAKDOWN
+======================================== */
+
+function renderCalendarYearlyOTPMonths(
+    parent,
+    data
+) {
+
+    const content =
+        createCalendarYearlyOTPDropdown(
+
+            parent,
+
+            "Monthly Breakdown",
+
+            "calendarYearlyOTPMonthsContent",
+
+            calendarYearlyOTPMonthsExpanded,
+
+            expanded => {
+
+                calendarYearlyOTPMonthsExpanded =
+                    expanded;
+
+            }
+
+        );
+
+
+    data.months.forEach(month => {
+
+        content.appendChild(
+
+            createCalendarYearlyOTPMonthCard(
+                month
+            )
+
+        );
+
+    });
+
+}
+
+/* ========================================
+   CALENDAR - YEARLY OTP PURCHASE RECORDS
+======================================== */
+
+function renderCalendarYearlyOTPRecords(
+    parent,
+    data
+) {
+
+    const content =
+        createCalendarYearlyOTPDropdown(
+
+            parent,
+
+            "Purchase Records (" +
+                data.purchaseCount + ")",
+
+            "calendarYearlyOTPRecordsContent",
+
+            calendarYearlyOTPRecordsExpanded,
+
+            expanded => {
+
+                calendarYearlyOTPRecordsExpanded =
+                    expanded;
+
+            }
+
+        );
+
+
+    // Empty purchase state
+
+    if (!data.hasPurchases) {
+
+        addCalendarDetailElement(
+
+            content,
+
+            "div",
+
+            "calendarYearlyOTPEmpty",
+
+            "No purchases recorded this year."
+
+        );
+
+        return;
+
+    }
+
+
+    // Display purchases newest first
+
+    data.purchases.forEach(purchase => {
+
+        content.appendChild(
+
+            createCalendarMonthlyOTPPurchaseCard(
+                purchase
+            )
+
+        );
+
+    });
+
+}
+
+function showOTPAllowanceMonthChangeWarning() {
+
+    otpAllowanceMonthChangePending = true;
+
+    document.getElementById(
+        "otpAllowanceMonthChangeWarning"
+    ).hidden = false;
+
+}
+
+
+function clearOTPAllowanceMonthChangeWarning() {
+
+    otpAllowanceMonthChangePending = false;
+
+    document.getElementById(
+        "otpAllowanceMonthChangeWarning"
+    ).hidden = true;
+
+}
+
+/* ========================================
+   ONE TIME PURCHASES - INITIALIZATION
+======================================== */
+
+processOTPMonthlyTransition();
+
+refreshOTPDisplays();
 
 updateDateTime();
 

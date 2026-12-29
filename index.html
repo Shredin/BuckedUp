@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bucked Up</title>
-    <link rel="stylesheet" href="style.css?v=7">
+    <link rel="stylesheet" href="style.css?v=8">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -88,9 +88,34 @@
     Yearly Expenses
 </button>
 
-            <button onclick="showScreen('randomScreen')">
-                Random Expenses
-            </button>
+            <div class="otpMenuRow">
+
+    <button
+        id="recordOTPButton"
+        type="button"
+        onclick="openOTPPurchaseScreen()"
+        disabled>
+
+        Record One Time Purchase
+
+    </button>
+
+    <button
+        id="otpSettingsButton"
+        class="purchaseOptionSettings"
+        type="button"
+        onclick="openOTPSettingsScreen()"
+        aria-label="One Time Purchase Settings">
+
+        ⚙
+
+    </button>
+
+</div>
+
+<div id="otpAllowanceRequiredMessage">
+    Set a monthly allowance before recording a purchase.
+</div>
 
             <button class="backButton"
                 onclick="showScreen('homeScreen')">
@@ -1105,6 +1130,11 @@
         Unrecorded
     </div>
 
+    <div>
+    <span class="calendarLegendColour calendarLegendOTP"></span>
+    One Time Purchase
+</div>
+
 </div>
 
 </div>
@@ -1554,23 +1584,450 @@
 </section>
 
 
-        <!-- Random Expenses -->
-        <section id="randomScreen" class="screen">
+      <!-- One Time Purchase Recording Screen -->
 
-            <h1>Random Expenses</h1>
+<section id="otpPurchaseScreen" class="screen">
 
-            <button class="backButton"
-                onclick="showScreen('expensesScreen')">
-                Back
-            </button>
+    <h1>One Time Purchase</h1>
 
-        </section>
+
+    <!-- Remaining Monthly Allowance -->
+
+    <div class="otpRemainingPanel">
+
+        <p>Remaining Monthly Allowance</p>
+
+        <div id="otpRemainingAllowance">
+            --
+        </div>
+
+    </div>
+
+
+    <!-- Purchase Information -->
+
+    <div class="otpPurchasePanel">
+
+        <label for="otpPurchaseNameInput">
+            Purchase:
+        </label>
+
+        <input
+            id="otpPurchaseNameInput"
+            type="text"
+            placeholder="Enter purchase name"
+            autocomplete="off"
+            maxlength="100"
+            oninput="validateOTPPurchaseInput()">
+
+
+        <label for="otpPurchaseCostInput">
+            Cost:
+        </label>
+
+        <div class="otpCostInputWrapper">
+
+            <span>$</span>
+
+            <input
+                id="otpPurchaseCostInput"
+                type="text"
+                inputmode="decimal"
+                placeholder="0.00"
+                autocomplete="off"
+                oninput="validateOTPPurchaseInput()">
+
+        </div>
+
+    </div>
+
+
+    <!-- Validation Message -->
+
+    <div
+        id="otpPurchaseValidationMessage"
+        role="alert">
+    </div>
+
+
+    <!-- Purchase Confirmation Message -->
+
+    <div
+        id="otpPurchaseSuccessMessage"
+        role="status"
+        hidden>
+    </div>
+
+
+    <!-- Record Purchase Button -->
+
+    <button
+        id="confirmOTPPurchaseButton"
+        type="button"
+        onclick="recordOTPPurchase()"
+        disabled>
+
+        Record Purchase
+
+    </button>
+
+
+    <!-- Back Button -->
+
+    <button
+        class="backButton"
+        onclick="showScreen('expensesScreen')">
+
+        Back
+
+    </button>
+
+</section>
+
+<!-- ONE TIME PURCHASE EDIT SCREEN -->
+
+<section id="otpEditScreen" class="screen">
+
+    <h1>Edit One Time Purchase</h1>
+
+    <div class="otpEditDatePanel">
+
+        <p>Purchase Date</p>
+
+        <div id="otpEditPurchaseDate">
+            --
+        </div>
+
+    </div>
+
+    <div class="otpPurchasePanel">
+
+        <label for="otpEditNameInput">
+            Purchase:
+        </label>
+
+        <input
+            id="otpEditNameInput"
+            type="text"
+            placeholder="Enter purchase name"
+            autocomplete="off"
+            maxlength="100"
+            oninput="validateOTPEditInput()"
+        >
+
+        <label for="otpEditCostInput">
+            Cost:
+        </label>
+
+        <div class="otpCostInputWrapper">
+
+            <span>$</span>
+
+            <input
+                id="otpEditCostInput"
+                type="text"
+                inputmode="decimal"
+                placeholder="0.00"
+                autocomplete="off"
+                oninput="validateOTPEditInput()"
+            >
+
+        </div>
+
+    </div>
+
+    <div
+        id="otpEditValidationMessage"
+        role="alert"
+    ></div>
+
+    <div
+        id="otpEditSuccessMessage"
+        role="status"
+        hidden
+    ></div>
+
+    <button
+        id="saveOTPEditButton"
+        type="button"
+        onclick="saveOTPPurchaseChanges()"
+        disabled
+    >
+        Save Changes
+    </button>
+
+    <button
+    id="deleteOTPPurchaseButton"
+    type="button"
+    onclick="openOTPDeleteScreen()"
+>
+    Delete Purchase
+</button>
+
+    <button
+    id="otpEditBackButton"
+    class="backButton"
+    type="button"
+    onclick="closeOTPEditScreen()"
+>
+    Back
+</button>
+
+</section>
+
+<!-- ONE TIME PURCHASE DELETE SCREEN -->
+
+<section id="otpDeleteScreen" class="screen">
+
+    <h1>Delete One Time Purchase</h1>
+
+    <div class="otpDeletePanel">
+
+        <div class="otpDeleteHeading">
+            Delete this purchase?
+        </div>
+
+        <div id="otpDeletePurchaseName">
+            --
+        </div>
+
+        <div id="otpDeletePurchaseCost">
+            --
+        </div>
+
+        <div id="otpDeletePurchaseDate">
+            --
+        </div>
+
+        <div class="otpDeleteWarning">
+
+            This purchase will be permanently
+            removed from your spending records.
+
+            This action cannot be undone.
+
+        </div>
+
+    </div>
+
+    <div
+    id="otpDeleteValidationMessage"
+    role="alert"
+></div>
+
+    <button
+    id="confirmOTPDeleteButton"
+    type="button"
+    onclick="deleteSelectedOTPPurchase()"
+>
+    Confirm Deletion
+</button>
+
+    <button
+    id="cancelOTPDeleteButton"
+    class="backButton"
+    type="button"
+    onclick="cancelOTPDelete()"
+>
+    Cancel
+</button>
+
+</section>
+
+
+<!-- One Time Purchase Settings Screen -->
+
+<section id="otpSettingsScreen" class="screen">
+
+    <h1>One Time Purchase Settings</h1>
+
+    <!-- Current Allowance -->
+
+    <div class="allowanceManagementPanel">
+
+        <p>Current Monthly Allowance</p>
+
+        <div id="otpCurrentAllowance">
+            Not set
+        </div>
+
+        <div id="otpRegularAllowanceInfo" hidden>
+        </div>
+
+    </div>
+
+
+    <!-- New Allowance -->
+
+    <div class="allowanceManagementPanel">
+
+        <p>New Monthly Allowance</p>
+
+        <div class="allowanceInputWrapper">
+
+            <span>$</span>
+
+            <input
+                id="otpAllowanceInput"
+                type="text"
+                inputmode="decimal"
+                placeholder="0.00"
+                autocomplete="off"
+                oninput="updateOTPAllowancePreview()">
+
+        </div>
+
+        <div class="allowanceDescription">
+            Your monthly spending budget for
+            one time purchases.
+        </div>
+
+    </div>
+
+
+    <!-- Effective Date -->
+
+    <div
+        id="otpAllowanceTimingPanel"
+        class="allowanceManagementPanel"
+        hidden>
+
+        <h2>Apply Changes</h2>
+
+        <div class="allowanceDescription">
+            Choose when your new monthly
+            allowance should take effect.
+        </div>
+
+        <label class="allowanceChoice">
+
+            <input
+                type="radio"
+                name="otpAllowanceTiming"
+                value="current"
+                onchange="updateOTPAllowancePreview()">
+
+            <div class="allowanceChoiceContent">
+
+                <div class="allowanceChoiceHeader">
+                    Effective Immediately
+                </div>
+
+                <div class="allowanceChoiceDescription">
+                    Update this month's allowance
+                    and all future months.
+                </div>
+
+            </div>
+
+        </label>
+
+        <label class="allowanceChoice">
+
+            <input
+                type="radio"
+                name="otpAllowanceTiming"
+                value="next"
+                onchange="updateOTPAllowancePreview()"
+                checked>
+
+            <div class="allowanceChoiceContent">
+
+                <div class="allowanceChoiceHeader">
+                    Starting Next Month
+                </div>
+
+                <div class="allowanceChoiceDescription">
+                    Keep this month's allowance unchanged.
+                </div>
+
+            </div>
+
+        </label>
+
+    </div>
+
+
+    <!-- Allowance Preview -->
+
+    <div
+        id="otpAllowancePreviewPanel"
+        class="allowanceManagementPanel"
+        hidden>
+
+        <h2>Allowance Preview</h2>
+
+        <div class="allowancePreviewRow">
+
+            <span>This Month</span>
+
+            <span id="otpPreviewCurrentAmount">
+                $0.00
+            </span>
+
+        </div>
+
+        <div class="allowancePreviewRow">
+
+            <span>Next Month Onward</span>
+
+            <span id="otpPreviewNextAmount">
+                $0.00
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <!-- Validation Message -->
+
+    <div
+        id="otpAllowanceValidationMessage"
+        role="alert">
+    </div>
+
+    <div
+    id="otpAllowanceMonthChangeWarning"
+    class="otpAllowanceMonthChangeWarning"
+    role="status"
+    hidden
+>
+    A new month has started. Please review
+    your updated allowance preview before saving.
+</div>
+
+
+    <!-- Save Button -->
+
+    <button
+    id="saveOTPAllowanceButton"
+    type="button"
+    onclick="saveOTPAllowance()"
+    disabled>
+
+    Save Allowance
+
+</button>
+
+
+    <!-- Back Button -->
+
+    <button
+        class="backButton"
+        onclick="showScreen('expensesScreen')">
+
+        Back
+
+    </button>
+
+</section>
 
 
 
     </div>
 
-    <script src="script.js?v=7"></script>
+    <script src="script.js?v=8"></script>
 
 </body>
 
