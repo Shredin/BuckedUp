@@ -4276,3 +4276,80 @@ button:active {
 
 }
 
+/* ========================================
+   EXPENSE DRAG-AND-DROP
+======================================== */
+
+.reorderableExpenseRow {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+}
+
+.reorderableExpenseRow > .expenseButton {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.expenseDragHandle {
+    display: flex;
+    flex: 0 0 44px;
+    width: 44px;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+    background-color: #292929;
+    color: #aaaaaa;
+    border-radius: 12px;
+
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+.expenseDragHandle svg {
+    width: 22px;
+    height: 22px;
+    pointer-events: none;
+}
+
+.expenseDragHandle:active {
+    cursor: grabbing;
+    color: #ffffff;
+    transform: none;
+    filter: none;
+}
+
+.expenseDragGhost {
+    opacity: 0.3;
+}
+
+.expenseDragChosen .expenseDragHandle {
+    background-color: #444444;
+    color: #ffffff;
+}
+
+.expenseDragActive {
+    opacity: 0.95;
+    cursor: grabbing;
+}
+
+/* Purchase Option Drag-and-Drop */
+
+.purchaseOptionRow > .expenseDragHandle {
+    min-height: 44px;
+}
+
+.purchaseOptionRow > .purchaseOptionButton {
+    min-width: 0;
+}
+
+.purchaseOptionRow .purchaseOptionName {
+    overflow-wrap: anywhere;
+}
+

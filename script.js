@@ -448,7 +448,13 @@ function renderMonthlyExpenses() {
 
     monthlyExpenses.forEach((expense, index) => {
 
-        const button = document.createElement("button");
+    const row = document.createElement("div");
+
+    row.className = "reorderableExpenseRow";
+
+    row.dataset.expenseId = expense.id;
+
+    const button = document.createElement("button");
 
         button.className =
             "expenseButton monthlyExpenseButton";
@@ -540,14 +546,77 @@ function renderMonthlyExpenses() {
         });
 
 
-        list.appendChild(button);
+        row.appendChild(button);
+
+row.appendChild(createExpenseDragHandle());
+
+list.appendChild(row);
 
     });
 
 
-    updateMonthlyExpenseCount();
+        updateMonthlyExpenseCount();
 
     updateMonthlyTotal();
+
+
+    // Enable drag-and-drop reordering.
+
+    initializeExpenseReordering(
+        list,
+        (oldIndex, newIndex) => {
+
+            const selectedExpense =
+                getSelectedMonthlyExpense();
+
+            const reordered = reorderExpenseArray(
+                monthlyExpenses,
+                oldIndex,
+                newIndex
+            );
+
+            if (!reordered) {
+                renderMonthlyExpenses();
+                return;
+            }
+
+            try {
+
+                saveMonthlyExpenses();
+
+            } catch (error) {
+
+                // Restore the original order if saving fails.
+
+                reorderExpenseArray(
+                    monthlyExpenses,
+                    newIndex,
+                    oldIndex
+                );
+
+                renderMonthlyExpenses();
+
+                console.error(error);
+
+                alert("Unable to save the new expense order.");
+
+                return;
+
+            }
+
+            // Preserve the selected expense after reordering.
+
+            if (selectedExpense) {
+
+                selectedMonthlyExpenseIndex =
+                    monthlyExpenses.indexOf(selectedExpense);
+
+            }
+
+            renderMonthlyExpenses();
+
+        }
+    );
 
 }
 
@@ -1678,6 +1747,12 @@ function renderDailyCategories() {
 
     dailyCategories.forEach(category => {
 
+    const row = document.createElement("div");
+
+    row.className = "reorderableExpenseRow";
+
+    row.dataset.expenseId = category.id;
+
     const applicableAllowance =
         getApplicableDailyAllowance(category.id);
 
@@ -1776,15 +1851,66 @@ if (applicableAllowance !== null) {
 
         });
 
-        list.appendChild(button);
+                row.appendChild(button);
+
+        row.appendChild(createExpenseDragHandle());
+
+        list.appendChild(row);
 
     });
 
     
 
-    updateDailyCategoryCount();
+        updateDailyCategoryCount();
 
     updateDailyCurrentMonth();
+
+
+    // Enable drag-and-drop reordering.
+
+    initializeExpenseReordering(
+        list,
+        (oldIndex, newIndex) => {
+
+            const reordered = reorderExpenseArray(
+                dailyCategories,
+                oldIndex,
+                newIndex
+            );
+
+            if (!reordered) {
+                renderDailyCategories();
+                return;
+            }
+
+            try {
+
+                saveDailyCategories();
+
+            } catch (error) {
+
+                // Restore the original order if saving fails.
+
+                reorderExpenseArray(
+                    dailyCategories,
+                    newIndex,
+                    oldIndex
+                );
+
+                renderDailyCategories();
+
+                console.error(error);
+
+                alert("Unable to save the new expense order.");
+
+                return;
+
+            }
+
+            renderDailyCategories();
+
+        }
+    );
 
 }
 
@@ -2897,7 +3023,9 @@ function renderPurchaseOptions() {
 
         const row = document.createElement("div");
 
-        row.className = "purchaseOptionRow";
+        row.className = "purchaseOptionRow reorderableExpenseRow";
+
+row.dataset.expenseId = option.id;
 
 
         // Purchase button
@@ -2964,21 +3092,70 @@ function renderPurchaseOptions() {
         });
 
 
-        // Assemble row
+                // Assemble row
 
         row.appendChild(button);
 
         row.appendChild(settingsButton);
 
+        row.appendChild(createExpenseDragHandle());
+
         list.appendChild(row);
 
     });
 
-    updatePurchaseOptionCount();
+        updatePurchaseOptionCount();
 
     document.getElementById(
-    "dailyAllowanceRequiredMessage"
-).hidden = getApplicableDailyAllowance(category.id) !== null;
+        "dailyAllowanceRequiredMessage"
+    ).hidden = getApplicableDailyAllowance(category.id) !== null;
+
+
+    // Enable purchase option reordering.
+
+    initializeExpenseReordering(
+        list,
+        (oldIndex, newIndex) => {
+
+            const reordered = reorderExpenseArray(
+                category.purchaseOptions,
+                oldIndex,
+                newIndex
+            );
+
+            if (!reordered) {
+                renderPurchaseOptions();
+                return;
+            }
+
+            try {
+
+                saveDailyCategories();
+
+            } catch (error) {
+
+                // Restore the original order if saving fails.
+
+                reorderExpenseArray(
+                    category.purchaseOptions,
+                    newIndex,
+                    oldIndex
+                );
+
+                renderPurchaseOptions();
+
+                console.error(error);
+
+                alert("Unable to save the new purchase option order.");
+
+                return;
+
+            }
+
+            renderPurchaseOptions();
+
+        }
+    );
 
 }
 
@@ -10283,6 +10460,12 @@ function renderYearlyExpenses() {
 
     yearlyExpenses.forEach((expense, index) => {
 
+                const row = document.createElement("div");
+
+        row.className = "reorderableExpenseRow";
+
+        row.dataset.expenseId = expense.id;
+
 
         // Retrieve the current year's accounted cost
 
@@ -10373,18 +10556,81 @@ function renderYearlyExpenses() {
         });
 
 
-        // Add expense to the list
+                // Add expense and drag handle to the row
 
-        list.appendChild(button);
+        row.appendChild(button);
+
+        row.appendChild(createExpenseDragHandle());
+
+        list.appendChild(row);
 
     });
 
 
-    // Update expense counter
+        // Update expense counter
 
     updateYearlyExpenseCount();
 
     updateYearlyTotal();
+
+
+    // Enable drag-and-drop reordering.
+
+    initializeExpenseReordering(
+        list,
+        (oldIndex, newIndex) => {
+
+            const selectedExpense =
+                getSelectedYearlyExpense();
+
+            const reordered = reorderExpenseArray(
+                yearlyExpenses,
+                oldIndex,
+                newIndex
+            );
+
+            if (!reordered) {
+                renderYearlyExpenses();
+                return;
+            }
+
+            try {
+
+                saveYearlyExpenses();
+
+            } catch (error) {
+
+                // Restore the original order if saving fails.
+
+                reorderExpenseArray(
+                    yearlyExpenses,
+                    newIndex,
+                    oldIndex
+                );
+
+                renderYearlyExpenses();
+
+                console.error(error);
+
+                alert("Unable to save the new expense order.");
+
+                return;
+
+            }
+
+            // Preserve the selected expense after reordering.
+
+            if (selectedExpense) {
+
+                selectedYearlyExpenseIndex =
+                    yearlyExpenses.indexOf(selectedExpense);
+
+            }
+
+            renderYearlyExpenses();
+
+        }
+    );
 
 }
 
@@ -14311,6 +14557,113 @@ function clearOTPAllowanceMonthChangeWarning() {
         "otpAllowanceMonthChangeWarning"
     ).hidden = true;
 
+}
+
+// ========================================
+// EXPENSE DRAG-AND-DROP
+// ========================================
+
+function createExpenseDragHandle() {
+    const handle = document.createElement("button");
+
+    handle.type = "button";
+    handle.className = "expenseDragHandle";
+
+    handle.title = "Drag to reorder";
+    handle.setAttribute(
+        "aria-label",
+        "Drag to reorder expense"
+    );
+
+    handle.innerHTML = `
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2.5"
+             stroke-linecap="round"
+             aria-hidden="true">
+            <path d="M5 6h14"/>
+            <path d="M5 12h14"/>
+            <path d="M5 18h14"/>
+        </svg>
+    `;
+
+    handle.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+    });
+
+    return handle;
+}
+
+function reorderExpenseArray(items, oldIndex, newIndex) {
+    if (
+        !Array.isArray(items) ||
+        !Number.isInteger(oldIndex) ||
+        !Number.isInteger(newIndex) ||
+        oldIndex < 0 ||
+        newIndex < 0 ||
+        oldIndex >= items.length ||
+        newIndex >= items.length ||
+        oldIndex === newIndex
+    ) {
+        return false;
+    }
+
+    const [movedItem] = items.splice(oldIndex, 1);
+
+    items.splice(newIndex, 0, movedItem);
+
+    return true;
+}
+
+function initializeExpenseReordering(list, onReorder) {
+    if (!list || typeof Sortable === "undefined") {
+        return;
+    }
+
+    const existingSortable = Sortable.get(list);
+
+    if (existingSortable) {
+        existingSortable.destroy();
+    }
+
+    return Sortable.create(list, {
+        animation: 150,
+
+        handle: ".expenseDragHandle",
+        draggable: ".reorderableExpenseRow",
+
+        ghostClass: "expenseDragGhost",
+        chosenClass: "expenseDragChosen",
+        dragClass: "expenseDragActive",
+
+        forceFallback: true,
+        fallbackOnBody: true,
+        fallbackTolerance: 5,
+
+        delay: 120,
+        delayOnTouchOnly: true,
+        touchStartThreshold: 5,
+
+        scroll: true,
+        forceAutoScrollFallback: true,
+        scrollSensitivity: 60,
+        scrollSpeed: 12,
+
+        onEnd: function(event) {
+            const oldIndex = event.oldDraggableIndex;
+            const newIndex = event.newDraggableIndex;
+
+            if (
+                Number.isInteger(oldIndex) &&
+                Number.isInteger(newIndex) &&
+                oldIndex !== newIndex
+            ) {
+                onReorder(oldIndex, newIndex);
+            }
+        }
+    });
 }
 
 /* ========================================
