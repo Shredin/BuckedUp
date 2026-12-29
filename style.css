@@ -4353,3 +4353,97 @@ button:active {
     overflow-wrap: anywhere;
 }
 
+/* ========================================
+   ANIMATED SNOW BACKGROUND
+======================================== */
+
+#snowBackground {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Keep application UI above the snow */
+
+.container {
+    position: relative;
+    z-index: 1;
+}
+
+/* Individual Snow Particles */
+
+.snowflake {
+    position: absolute;
+    top: -10px;
+
+    width: var(--size);
+    height: var(--size);
+
+    background-color: #ffffff;
+    border-radius: 50%;
+
+    opacity: var(--opacity);
+
+    animation: snowfall var(--duration)
+        linear var(--delay) infinite;
+
+    pointer-events: none;
+}
+
+/* Falling Animation */
+
+@keyframes snowfall {
+    0% {
+        transform: translate3d(0, -10px, 0);
+    }
+
+    50% {
+        transform: translate3d(
+            var(--drift), 50vh, 0
+        );
+    }
+
+    100% {
+        transform: translate3d(
+            0, calc(100vh + 20px), 0
+        );
+    }
+}
+
+/* Respect Reduced Motion Preferences */
+
+@media (prefers-reduced-motion: reduce) {
+    #snowBackground {
+        display: none;
+    }
+}
+
+/* ========================================
+   NEW YEAR'S EVE FIREWORKS
+======================================== */
+
+#fireworksBackground {
+    position: fixed;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    pointer-events: none;
+    z-index: 0;
+
+    display: none;
+}
+
+#fireworksBackground.fireworksActive {
+    display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #fireworksBackground {
+        display: none !important;
+    }
+}
+

@@ -14667,6 +14667,387 @@ function initializeExpenseReordering(list, onReorder) {
 }
 
 /* ========================================
+   ANIMATED SNOW BACKGROUND
+======================================== */
+
+function initializeSnowfall() {
+
+    const snowBackground =
+        document.getElementById("snowBackground");
+
+    if (!snowBackground) return;
+
+    snowBackground.replaceChildren();
+
+    if (window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches) return;
+
+    const snowflakeCount = 40;
+
+    for (let i = 0; i < snowflakeCount; i++) {
+
+        const snowflake = document.createElement("div");
+
+        snowflake.className = "snowflake";
+
+        const size = 1 + Math.random() * 3;
+        const opacity = 0.15 + Math.random() * 0.45;
+        const duration = 15 + Math.random() * 20;
+        const delay = -(Math.random() * duration);
+        const drift = -30 + Math.random() * 60;
+
+        snowflake.style.left =
+            `${Math.random() * 100}%`;
+
+        snowflake.style.setProperty(
+            "--size", `${size}px`
+        );
+
+        snowflake.style.setProperty(
+            "--opacity", opacity
+        );
+
+        snowflake.style.setProperty(
+            "--duration", `${duration}s`
+        );
+
+        snowflake.style.setProperty(
+            "--delay", `${delay}s`
+        );
+
+        snowflake.style.setProperty(
+            "--drift", `${drift}px`
+        );
+
+        snowBackground.appendChild(snowflake);
+    }
+}
+
+/* ========================================
+   NEW YEAR'S EVE FIREWORKS
+======================================== */
+
+const FIREWORKS_SETTINGS = {
+    minInterval: 2000,
+    maxInterval: 4000,
+    particleCount: 55,
+    opacity: 0.65,
+    maxParticles: 500
+};
+
+let fireworksAnimationId = null;
+let fireworksLastFrame = 0;
+let fireworksNextLaunch = 0;
+
+let fireworkRockets = [];
+let fireworkParticles = [];
+
+
+/* Date Eligibility */
+
+function isNewYearsEve() {
+
+    const date = new Date();
+
+    return date.getMonth() === 11 &&
+           date.getDate() === 31;
+}
+
+
+/* Resize Canvas */
+
+function resizeFireworksCanvas() {
+
+    const canvas =
+        document.getElementById("fireworksBackground");
+
+    if (!canvas) return;
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+
+
+/* Launch Firework */
+
+function launchFirework(canvas) {
+
+    const x =
+        canvas.width * (0.1 + Math.random() * 0.8);
+
+    fireworkRockets.push({
+        x: x,
+        y: canvas.height + 10,
+
+        targetY:
+            canvas.height *
+            (0.12 + Math.random() * 0.5),
+
+        speed: 180 + Math.random() * 100,
+        hue: Math.random() * 360
+    });
+}
+
+
+/* Firework Explosion */
+
+function explodeFirework(rocket) {
+
+    for (
+        let i = 0;
+        i < FIREWORKS_SETTINGS.particleCount;
+        i++
+    ) {
+
+        if (
+            fireworkParticles.length >=
+            FIREWORKS_SETTINGS.maxParticles
+        ) break;
+
+        const angle =
+            Math.random() * Math.PI * 2;
+
+        const speed =
+            25 + Math.random() * 100;
+
+        fireworkParticles.push({
+            x: rocket.x,
+            y: rocket.y,
+
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+
+            hue: rocket.hue,
+            size: 1 + Math.random() * 1.5,
+
+            life: 1,
+            decay: 0.35 + Math.random() * 0.25
+        });
+    }
+}
+
+
+/* Animation Loop */
+
+function animateFireworks(timestamp) {
+
+    const canvas =
+        document.getElementById("fireworksBackground");
+
+    const ctx = canvas.getContext("2d");
+
+    const delta = Math.min(
+        (timestamp - fireworksLastFrame) / 1000,
+        0.05
+    );
+
+    fireworksLastFrame = timestamp;
+
+    ctx.clearRect(
+        0, 0, canvas.width, canvas.height
+    );
+
+
+    /* Launch New Rockets */
+
+    if (timestamp >= fireworksNextLaunch) {
+
+        launchFirework(canvas);
+
+        fireworksNextLaunch =
+            timestamp +
+            FIREWORKS_SETTINGS.minInterval +
+            Math.random() *
+            (
+                FIREWORKS_SETTINGS.maxInterval -
+                FIREWORKS_SETTINGS.minInterval
+            );
+    }
+
+
+    /* Update Rockets */
+
+    for (
+        let i = fireworkRockets.length - 1;
+        i >= 0;
+        i--
+    ) {
+
+        const rocket = fireworkRockets[i];
+
+        rocket.y -= rocket.speed * delta;
+
+        ctx.strokeStyle =
+            `hsla(${rocket.hue}, 90%, 75%,
+            ${FIREWORKS_SETTINGS.opacity})`;
+
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(rocket.x, rocket.y);
+        ctx.lineTo(rocket.x, rocket.y + 15);
+        ctx.stroke();
+
+        if (rocket.y <= rocket.targetY) {
+
+            explodeFirework(rocket);
+
+            fireworkRockets.splice(i, 1);
+        }
+    }
+
+
+    /* Update Explosion Particles */
+
+    for (
+        let i = fireworkParticles.length - 1;
+        i >= 0;
+        i--
+    ) {
+
+        const particle = fireworkParticles[i];
+
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+
+        particle.vy += 30 * delta;
+
+        particle.life -= particle.decay * delta;
+
+        if (particle.life <= 0) {
+
+            fireworkParticles.splice(i, 1);
+            continue;
+        }
+
+        ctx.fillStyle =
+            `hsla(${particle.hue}, 90%, 70%,
+            ${particle.life *
+              FIREWORKS_SETTINGS.opacity})`;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            particle.x,
+            particle.y,
+            particle.size,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.fill();
+    }
+
+    fireworksAnimationId =
+        requestAnimationFrame(animateFireworks);
+}
+
+
+/* Start Fireworks */
+
+function startFireworks() {
+
+    if (fireworksAnimationId !== null) return;
+
+    const canvas =
+        document.getElementById("fireworksBackground");
+
+    if (!canvas) return;
+
+    canvas.classList.add("fireworksActive");
+
+    resizeFireworksCanvas();
+
+    fireworksLastFrame = performance.now();
+    fireworksNextLaunch = performance.now();
+
+    fireworksAnimationId =
+        requestAnimationFrame(animateFireworks);
+}
+
+
+/* Stop Fireworks */
+
+function stopFireworks() {
+
+    if (fireworksAnimationId !== null) {
+
+        cancelAnimationFrame(fireworksAnimationId);
+
+        fireworksAnimationId = null;
+    }
+
+    fireworkRockets = [];
+    fireworkParticles = [];
+
+    const canvas =
+        document.getElementById("fireworksBackground");
+
+    if (!canvas) return;
+
+    canvas.getContext("2d").clearRect(
+        0, 0, canvas.width, canvas.height
+    );
+
+    canvas.classList.remove("fireworksActive");
+}
+
+
+/* Seasonal Fireworks Controller */
+
+function updateSeasonalFireworks() {
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (
+        isNewYearsEve() &&
+        !document.hidden &&
+        !reducedMotion
+    ) {
+
+        startFireworks();
+
+    } else {
+
+        stopFireworks();
+    }
+}
+
+
+/* Initialization */
+
+window.addEventListener(
+    "resize",
+    resizeFireworksCanvas
+);
+
+document.addEventListener(
+    "visibilitychange",
+    updateSeasonalFireworks
+);
+
+window.addEventListener(
+    "pageshow",
+    updateSeasonalFireworks
+);
+
+window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+).addEventListener(
+    "change",
+    updateSeasonalFireworks
+);
+
+setInterval(updateSeasonalFireworks, 1000);
+
+updateSeasonalFireworks();
+
+initializeSnowfall();
+
+/* ========================================
    ONE TIME PURCHASES - INITIALIZATION
 ======================================== */
 
