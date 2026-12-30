@@ -1,3 +1,124 @@
+/* ========================================
+   APP THEME SYSTEM
+======================================== */
+
+/* Default Theme — Dark */
+
+:root {
+
+    /* Financial Text Colours */
+--theme-financial-green: #4ade80;
+--theme-financial-yellow: #facc15;
+--theme-financial-red: #ff4444;
+--theme-financial-gold: #d4af37;
+--theme-financial-blue: #60a5fa;
+
+/* Validation */
+--theme-invalid-background: #301c1c;
+--theme-invalid-border: #ef4444;
+
+    color-scheme: dark;
+
+    /* Backgrounds */
+
+    --theme-background: #121212;
+    --theme-surface: #242424;
+    --theme-surface-raised: #333333;
+    --theme-input-background: #333333;
+
+    /* Text */
+
+    --theme-text: #ffffff;
+    --theme-text-secondary: #aaaaaa;
+    --theme-text-muted: #888888;
+    --theme-text-disabled: #777777;
+
+    /* Borders */
+
+    --theme-border: #444444;
+    --theme-divider: #383838;
+
+    /* Branding */
+
+    --theme-brand: #b91c1c;
+    --theme-brand-highlight: #ef4444;
+    --theme-on-brand: #ffffff;
+
+    /* Navigation */
+
+    --theme-back-button: #333333;
+    --theme-back-button-text: #ffffff;
+
+    /* Overlays */
+
+    --theme-overlay: rgba(0, 0, 0, 0.65);
+    --theme-shadow: rgba(0, 0, 0, 0.4);
+
+    /* Seasonal Effects */
+
+    --theme-snowflake: #ffffff;
+
+}
+
+
+/* Light Theme */
+
+:root[data-theme="light"] {
+
+    /* Financial Text Colours */
+--theme-financial-green: #166534;
+--theme-financial-yellow: #854d0e;
+--theme-financial-red: #b91c1c;
+--theme-financial-gold: #856404;
+--theme-financial-blue: #1d4ed8;
+
+/* Validation */
+--theme-invalid-background: #fef2f2;
+--theme-invalid-border: #dc2626;
+
+    color-scheme: light;
+
+    /* Backgrounds */
+
+    --theme-background: #f4f4f5;
+    --theme-surface: #ffffff;
+    --theme-surface-raised: #e4e4e7;
+    --theme-input-background: #eeeeef;
+
+    /* Text */
+
+    --theme-text: #18181b;
+    --theme-text-secondary: #626262;
+    --theme-text-muted: #71717a;
+    --theme-text-disabled: #85858b;
+
+    /* Borders */
+
+    --theme-border: #cccccc;
+    --theme-divider: #dadada;
+
+    /* Branding */
+
+    --theme-brand: #b91c1c;
+    --theme-brand-highlight: #b91c1c;
+    --theme-on-brand: #ffffff;
+
+    /* Navigation */
+
+    --theme-back-button: #d4d4d8;
+    --theme-back-button-text: #18181b;
+
+    /* Overlays */
+
+    --theme-overlay: rgba(0, 0, 0, 0.45);
+    --theme-shadow: rgba(0, 0, 0, 0.15);
+
+    /* Seasonal Effects */
+
+    --theme-snowflake: #666666;
+
+}
+
 * {
     box-sizing: border-box;
 }
@@ -5,8 +126,10 @@
 body {
     margin: 0;
     font-family: Arial, sans-serif;
-    background-color: #121212;
-    color: white;
+
+    background-color: var(--theme-background);
+    color: var(--theme-text);
+
     min-height: 100dvh;
     display: flex;
     justify-content: center;
@@ -26,7 +149,7 @@ h1 {
 }
 
 p {
-    color: #aaaaaa;
+    color: var(--theme-text-secondary);
     font-size: 16px;
 }
 
@@ -103,12 +226,15 @@ button:active {
     margin-top: 30px;
     margin-bottom: 14px;
     font-size: 20px;
-    background-color: #333333;
+
+    background-color: var(--theme-back-button);
+    color: var(--theme-back-button-text);
+
     border-radius: 12px;
 }
 
 #homeScreen h1 {
-    color: #ff2222;
+    color: var(--theme-brand-highlight);
     font-size: 36px;
 }
 
@@ -340,13 +466,13 @@ button:active {
 }
 
 #currentDate {
-    color: #aaaaaa;
+    color: var(--theme-text-secondary);
     font-size: 16px;
     margin-bottom: 8px;
 }
 
 #currentTime {
-    color: #ffffff;
+    color: var(--theme-text);
     font-size: 36px;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
@@ -932,11 +1058,12 @@ button:active {
 
 #globalCalendarButton {
     position: fixed;
-    top: calc(12px + env(safe-area-inset-top, 0px));
-    right: calc(12px + env(safe-area-inset-right, 0px));
 
-    width: 36px;
-    height: 36px;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    left: calc(12px + env(safe-area-inset-left, 0px));
+
+    width: 60px;
+    height: 60px;
 
     display: flex;
     align-items: center;
@@ -944,7 +1071,7 @@ button:active {
 
     padding: 0;
 
-    background-color: #292929;
+    background-color: transparent;
     color: #ffffff;
 
     border: none;
@@ -953,10 +1080,25 @@ button:active {
     z-index: 1000;
 }
 
+#globalCalendarButton img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
 
 /* Calendar Close Icon */
 
-#globalCalendarButton.calendarOpen svg {
+#globalCalendarButton.calendarOpen {
+    background-color: #292929;
+}
+
+#globalCalendarButton.calendarOpen img {
     display: none;
 }
 
@@ -2137,14 +2279,16 @@ button:active {
 
 .appLogo img {
     display: block;
-    width: 80px;
-    height: 80px;
-
+    width: 100px;
+    height: 100px;
     object-fit: contain;
 
-    background-color: #000000;
-    border: 3px solid #b91c1c;
-    border-radius: 18px;
+    background-color: transparent;
+    border: none;
+    border-radius: 0;
+
+    user-select: none;
+    -webkit-user-drag: none;
 }
 
 /* ========================================
@@ -4381,7 +4525,7 @@ button:active {
     width: var(--size);
     height: var(--size);
 
-    background-color: #ffffff;
+    background-color: var(--theme-snowflake);
     border-radius: 50%;
 
     opacity: var(--opacity);
@@ -4445,5 +4589,1199 @@ button:active {
     #fireworksBackground {
         display: none !important;
     }
+}
+
+/* ========================================
+   GLOBAL MENU BUTTON
+======================================== */
+
+#globalMenuButton {
+    position: fixed;
+
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+
+    width: 60px;
+    height: 60px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+
+    background-color: transparent;
+    border: none;
+    border-radius: 10px;
+
+    z-index: 1000;
+}
+
+#globalMenuButton img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+/* ========================================
+   ILLUSTRATED HOMEPAGE NAVIGATION
+======================================== */
+
+#homeScreen h1 {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+#homeScreen .dateTimePanel {
+    margin-bottom: 24px;
+}
+
+#homeScreen #currentDate {
+    margin-bottom: 0;
+    font-size: 14px;
+}
+
+#homeScreen #currentTime {
+    display: none;
+}
+
+
+/* Homepage Navigation Grid */
+
+.homeNavigationGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    row-gap: 24px;
+    margin-bottom: 24px;
+}
+
+
+/* Illustrated Navigation Buttons */
+
+#homeScreen .homeNavigationButton {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    gap: 8px;
+
+    background: transparent;
+    border: none;
+    box-shadow: none;
+
+    color: var(--theme-text);
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.homeNavigationButton img {
+    display: block;
+
+    width: 100%;
+    max-width: 120px;
+    aspect-ratio: 1 / 1;
+
+    object-fit: contain;
+
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.homeNavigationButton span {
+    line-height: 1.4;
+}
+
+
+/* One Time Purchase */
+
+#homeScreen .homeOTPButton {
+    width: fit-content;
+    margin: 0 auto;
+}
+
+.homeOTPButton img {
+    max-width: 85px;
+}
+
+
+/* Quick Purchase - Temporary */
+
+#quickPurchaseButton:disabled {
+    cursor: default;
+}
+
+/* ========================================
+   HOMEPAGE ONE TIME PURCHASE
+======================================== */
+
+.homeOTPRow {
+    position: relative;
+    width: fit-content;
+    margin: 0 auto;
+}
+
+#homeScreen #recordOTPButton {
+    width: fit-content;
+    padding: 0;
+    margin: 0 auto;
+    background: transparent;
+    font-size: 15px;
+}
+
+#homeScreen #recordOTPButton:disabled {
+    background: transparent;
+    color: var(--theme-text-muted);
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#homeScreen #otpSettingsButton {
+    position: absolute;
+    top: 25px;
+    right: -42px;
+
+    width: 36px;
+    height: 36px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 0;
+    background: transparent;
+    color: var(--theme-text-secondary);
+
+    font-size: 26px;
+    border: none;
+}
+
+#homeScreen #otpAllowanceRequiredMessage {
+    margin: 12px auto 0;
+    max-width: 260px;
+    font-size: 12px;
+}
+
+/* ========================================
+   GLOBAL SLIDE-OUT MENU
+======================================== */
+
+#globalMenuOverlay {
+    position: fixed;
+    inset: 0;
+
+    background: var(--theme-overlay);
+
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+
+    transition:
+        opacity 0.25s ease,
+        visibility 0.25s;
+
+    z-index: 2000;
+}
+
+#globalMenuOverlay.menuOpen {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+
+/* Menu Panel */
+
+#globalMenuPanel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+
+    width: 280px;
+    max-width: 85vw;
+
+    display: flex;
+    flex-direction: column;
+
+    padding: 20px;
+    padding-top: calc(
+        20px + env(safe-area-inset-top, 0px)
+    );
+    padding-bottom: calc(
+        20px + env(safe-area-inset-bottom, 0px)
+    );
+
+    background: var(--theme-surface);
+    box-shadow: -8px 0 30px var(--theme-shadow);
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    transform: translateX(100%);
+    visibility: hidden;
+
+    transition:
+        transform 0.25s ease,
+        visibility 0.25s;
+
+    z-index: 2001;
+}
+
+#globalMenuPanel.menuOpen {
+    transform: translateX(0);
+    visibility: visible;
+}
+
+
+/* Menu Header */
+
+.globalMenuHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding-bottom: 18px;
+    margin-bottom: 16px;
+
+    border-bottom: 1px solid var(--theme-border);
+}
+
+.globalMenuHeader h2 {
+    margin: 0;
+    font-size: 24px;
+}
+
+#closeGlobalMenuButton {
+    width: 40px;
+    height: 40px;
+
+    padding: 0;
+
+    background: transparent;
+    color: var(--theme-text);
+
+    font-size: 32px;
+    font-weight: normal;
+}
+
+
+/* Menu Options */
+
+.globalMenuOptions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.globalMenuOptions button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+
+    width: 100%;
+    padding: 12px 8px;
+
+    background: transparent;
+    color: var(--theme-text);
+
+    font-size: 16px;
+    text-align: left;
+}
+
+.globalMenuOptions button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.globalMenuOptions img,
+.globalMenuSymbol {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+
+    object-fit: contain;
+}
+
+.globalMenuSymbol {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 28px;
+}
+
+
+/* Menu Footer */
+
+.globalMenuFooter {
+    margin-top: auto;
+    padding-top: 24px;
+
+    color: var(--theme-text);
+    font-size: 13px;
+    text-align: center;
+}
+
+
+/* Prevent Background Scrolling */
+
+body.globalMenuOpen {
+    overflow: hidden;
+}
+
+
+/* Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+    #globalMenuPanel,
+    #globalMenuOverlay {
+        transition: none;
+    }
+}
+
+/* ========================================
+   SETTINGS SCREEN
+======================================== */
+
+.settingsSectionTitle {
+    margin: 24px 0 8px 4px;
+
+    color: var(--theme-text-muted);
+
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.settingsGroup {
+    background: var(--theme-surface);
+    border-radius: 12px;
+
+    padding: 0 14px;
+    margin-bottom: 18px;
+}
+
+.settingsRow,
+.settingsAction {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+    min-height: 56px;
+
+    color: var(--theme-text);
+    font-size: 14px;
+    text-align: left;
+}
+
+.settingsRow:not(:last-child),
+.settingsAction:not(:last-child) {
+    border-bottom: 1px solid var(--theme-divider);
+}
+
+
+/* Theme Selector */
+
+#themePreference {
+    width: auto;
+    margin: 0;
+    padding: 6px 10px;
+
+    background: var(--theme-input-background);
+    color: var(--theme-text);
+
+    border: none;
+    border-radius: 6px;
+
+    font-size: 14px;
+}
+
+
+/* Settings Toggle Switches */
+
+.settingsSwitch {
+    position: relative;
+    display: inline-block;
+
+    width: 44px;
+    height: 26px;
+
+    flex-shrink: 0;
+}
+
+.settingsSwitch input {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.settingsSlider {
+    position: absolute;
+    inset: 0;
+
+    background: #555555;
+    border-radius: 26px;
+
+    pointer-events: none;
+    transition: background 0.2s ease;
+}
+
+.settingsSlider::before {
+    content: "";
+
+    position: absolute;
+    left: 3px;
+    top: 3px;
+
+    width: 20px;
+    height: 20px;
+
+    background: #ffffff;
+    border-radius: 50%;
+
+    transition: transform 0.2s ease;
+}
+
+.settingsSwitch input:checked + .settingsSlider {
+    background: var(--theme-brand);
+}
+
+.settingsSwitch input:checked + .settingsSlider::before {
+    transform: translateX(18px);
+}
+
+.settingsSwitch input:focus-visible + .settingsSlider {
+    outline: 2px solid var(--theme-text);
+    outline-offset: 3px;
+}
+
+.settingsSwitch input:disabled + .settingsSlider {
+    opacity: 0.45;
+}
+
+
+/* Settings Action Buttons */
+
+#settingsScreen .settingsAction {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+
+    background: transparent;
+    border-radius: 0;
+    font-weight: normal;
+}
+
+#settingsScreen .settingsAction:disabled {
+    background: transparent;
+    color: var(--theme-text-disabled);
+    cursor: default;
+}
+
+#settingsScreen .settingsAction span:last-child {
+    font-size: 24px;
+}
+
+#settingsScreen .backButton {
+    margin-top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settingsSlider,
+    .settingsSlider::before {
+        transition: none;
+    }
+}
+
+/* ========================================
+   THEME — EXPENSE PANELS
+======================================== */
+
+.pricePanel,
+.tallyPanel,
+.monthlyTotalPanel,
+.dailyAllowancePanel,
+.dailyTodayPanel,
+.purchaseManagementPricePanel,
+.allowanceManagementPanel {
+    background-color: var(--theme-surface);
+}
+
+/* Expense Headings and Amounts */
+
+#dailyMonthlyAllowance,
+#dailyTodaySpent,
+.dailySectionHeading,
+#managedPurchasePrice,
+#monthlyDeleteCurrentCost,
+#monthlyRegularTotalAmount,
+#yearlyDeleteCurrentCost,
+#yearlyRegularTotalAmount,
+.allowanceManagementPanel h2,
+.allowanceInputWrapper span,
+.neutralTotal {
+    color: var(--theme-text);
+}
+
+/* Expense Secondary Text */
+
+.pricePanel p,
+.monthlyTotalPanel p,
+.dailyAllowancePanel p,
+.dailyTodayPanel p,
+.purchaseManagementPricePanel p,
+.allowanceManagementPanel p,
+#dailyExpenseCount,
+#dailyCurrentMonth,
+#dailyRegularAllowanceAmount,
+#monthlyRegularPriceAmount,
+#monthlyRegularTotalLabel,
+#yearlyRegularPriceAmount,
+#yearlyRegularTotalLabel,
+#allowanceDaysRemaining {
+    color: var(--theme-text-secondary);
+}
+
+/* Expense Muted Text */
+
+#dailyCategoryCount,
+#monthlyExpenseCount,
+#yearlyExpenseCount,
+#purchaseOptionCount,
+#dailyTodayPurchaseCount,
+#dailyNoSpendMessage,
+#purchaseOptionCategoryName,
+.purchaseManagementNote,
+#allowanceCategoryName,
+.allowanceDescription,
+.allowanceChoiceDescription,
+#dailyRegularAllowanceEffectiveDate,
+#monthlyPriceExpenseName,
+#monthlyDeleteExpenseName,
+#monthlyDeleteRegularCost,
+#monthlyDeleteNotice,
+#monthlyRegularPriceEffectiveDate,
+#monthlyRegularTotalEffectiveDate,
+#monthlyDeletedCostInfo,
+#yearlyPriceExpenseName,
+#yearlyDeleteExpenseName,
+#yearlyDeleteRegularCost,
+#yearlyDeleteNotice,
+#yearlyRegularPriceEffectiveDate,
+#yearlyRegularTotalEffectiveDate,
+#yearlyDeletedCostInfo {
+    color: var(--theme-text-muted);
+}
+
+/* Neutral Expense Buttons */
+
+#setDailyAllowanceButton,
+#undoDailyPurchaseButton,
+.purchaseOptionSettings,
+.expenseActions button,
+#undoExpenseButton {
+    background-color: var(--theme-surface-raised);
+    color: var(--theme-text);
+}
+
+.expenseActions .deleteButton {
+    color: #ff4444;
+}
+
+#dailyNoSpendButton.noSpendActive {
+    background-color: var(--theme-surface-raised);
+    color: var(--theme-text);
+}
+
+.purchaseOptionButton:disabled,
+#dailyNoSpendButton:disabled {
+    background-color: var(--theme-surface-raised);
+    color: var(--theme-text-disabled);
+}
+
+.purchaseOptionButton:disabled .purchaseOptionPrice {
+    color: var(--theme-text-disabled);
+}
+
+/* Expense Input Fields */
+
+#regularAllowanceInput,
+#customAllowanceInput,
+#regularMonthlyPriceInput,
+#regularYearlyPriceInput {
+    background-color: var(--theme-input-background);
+    color: var(--theme-text);
+    border-color: var(--theme-border);
+}
+
+#regularAllowanceInput:focus,
+#customAllowanceInput:focus,
+#regularMonthlyPriceInput:focus,
+#regularYearlyPriceInput:focus {
+    border-color: var(--theme-brand);
+}
+
+#regularAllowanceInput::placeholder,
+#customAllowanceInput::placeholder,
+#regularMonthlyPriceInput::placeholder,
+#regularYearlyPriceInput::placeholder {
+    color: var(--theme-text-muted);
+}
+
+
+/* Expense Dividers */
+
+.allowanceChoice,
+.allowancePreviewRow,
+#monthlyRegularTotalInfo,
+#yearlyRegularTotalInfo {
+    border-color: var(--theme-divider);
+}
+
+
+/* Budget Progress Track */
+
+.dailyBudgetProgress {
+    background-color: var(--theme-border);
+}
+
+/* Preserve Expense Status Colours */
+
+#dailyExpenseCount.limitReached,
+#dailyCategoryCount.limitReached,
+#monthlyExpenseCount.limitReached,
+#yearlyExpenseCount.limitReached,
+#purchaseOptionCount.limitReached {
+    color: #ff4444;
+}
+
+#dailyNoSpendMessage.noSpendSuccess,
+#dailyTodayPurchaseCount.noSpendSuccess {
+    color: #4ade80;
+}
+
+/* ========================================
+   THEME — ONE TIME PURCHASE
+======================================== */
+
+/* OTP Panels */
+
+.otpRemainingPanel,
+.otpPurchasePanel,
+.otpEditDatePanel,
+.otpDeletePanel {
+    background-color: var(--theme-surface);
+}
+
+/* OTP Primary Text */
+
+#otpCurrentAllowance,
+.otpPurchasePanel label,
+.otpCostInputWrapper span,
+#otpEditPurchaseDate,
+#otpDeletePurchaseName,
+#otpDeletePurchaseCost {
+    color: var(--theme-text);
+}
+
+
+/* OTP Secondary Text */
+
+.otpRemainingPanel p,
+.otpEditDatePanel p,
+#otpDeletePurchaseDate {
+    color: var(--theme-text-secondary);
+}
+
+
+/* OTP Muted Text */
+
+#otpRegularAllowanceInfo,
+#otpRemainingAllowance.budgetUnset {
+    color: var(--theme-text-muted);
+}
+
+/* OTP Input Fields */
+
+#otpAllowanceInput,
+#otpPurchaseNameInput,
+#otpPurchaseCostInput,
+#otpEditNameInput,
+#otpEditCostInput {
+    background-color: var(--theme-input-background);
+    color: var(--theme-text);
+    border-color: var(--theme-border);
+}
+
+
+/* OTP Input Focus */
+
+#otpAllowanceInput:focus,
+#otpPurchaseNameInput:focus,
+#otpPurchaseCostInput:focus,
+#otpEditNameInput:focus,
+#otpEditCostInput:focus {
+    border-color: #2563eb;
+}
+
+
+/* OTP Input Placeholders */
+
+#otpAllowanceInput::placeholder,
+#otpPurchaseNameInput::placeholder,
+#otpPurchaseCostInput::placeholder,
+#otpEditNameInput::placeholder,
+#otpEditCostInput::placeholder {
+    color: var(--theme-text-muted);
+}
+
+/* OTP Disabled Buttons */
+
+:root[data-theme="light"] #saveOTPEditButton:disabled {
+    background-color: #dbe4f0;
+    color: #64748b;
+}
+
+/* ========================================
+   THEME — CALENDAR AND DAY DETAILS
+======================================== */
+
+/* Calendar Panels */
+
+#calendarContent,
+#calendarDayDetails {
+    background-color: var(--theme-surface);
+}
+
+#calendarDayDetails {
+    color: var(--theme-text-secondary);
+}
+
+/* Calendar Navigation */
+
+#globalCalendarButton {
+    color: var(--theme-text);
+}
+
+#globalCalendarButton.calendarOpen {
+    background-color: var(--theme-surface-raised);
+}
+
+.calendarNavigationButton,
+#calendarScreen > #calendarTodayButton,
+#calendarMonthlySummaryButton,
+#calendarYearlySummaryButton {
+    background-color: var(--theme-surface-raised);
+    color: var(--theme-text);
+}
+
+/* Calendar Grid */
+
+.calendarWeekdays span,
+.calendarLegend > div {
+    color: var(--theme-text-secondary);
+}
+
+.calendarUnrecorded {
+    background-color: var(--theme-surface-raised);
+    color: var(--theme-text);
+}
+
+.calendarSelected {
+    outline-color: var(--theme-text-secondary);
+}
+
+
+/* Light Theme Date Indicators */
+
+:root[data-theme="light"] .calendarToday {
+    box-shadow: inset 0 0 0 2px #18181b;
+}
+
+/* Calendar Day Details — Primary Text */
+
+.calendarDetailsHeading,
+.calendarDetailsTotal,
+.calendarDetailsCategoryName,
+.calendarDetailsCategoryTotal,
+.calendarDetailsPurchasePrice {
+    color: var(--theme-text);
+}
+
+
+/* Calendar Day Details — Secondary Text */
+
+.calendarDetailsDate,
+.calendarDetailsTotalLabel,
+.calendarDetailsMessage,
+.calendarDetailsPurchaseName,
+.calendarDetailsBudgetSummary {
+    color: var(--theme-text-secondary);
+}
+
+
+/* Calendar Day Details — Muted Text */
+
+.calendarMutedText {
+    color: var(--theme-text-muted);
+}
+
+
+/* Calendar Day Details — Dividers */
+
+.calendarDetailsCategory,
+.calendarDailyOTPSection {
+    border-color: var(--theme-divider);
+}
+
+/* Calendar OTP Purchase Cards */
+
+.calendarDailyOTPPurchase {
+    background-color: var(--theme-surface-raised);
+}
+
+.otpPurchaseCardHeader
+.calendarDetailsPurchaseName {
+    color: var(--theme-text);
+}
+
+
+/* OTP Pencil Button */
+
+.otpEditPurchaseButton {
+    background-color: var(--theme-background);
+    color: var(--theme-text);
+}
+
+.otpEditPurchaseButton:active {
+    background-color: var(--theme-border);
+}
+
+/* ========================================
+   THEME — SPENDING SUMMARIES
+======================================== */
+
+/* Main Summary Panels */
+
+#calendarMonthlySummary,
+#calendarYearlySummary,
+.calendarYearlyOverviewPanel,
+.calendarCombinedMonthlyOverview {
+    background-color: var(--theme-surface);
+}
+
+
+/* Summary Sections */
+
+.calendarSSBSection,
+.calendarYearlySection,
+.calendarMonthlyOTPSection,
+.calendarYearlyOTPSection {
+    background-color: var(--theme-surface-raised);
+}
+
+
+/* Individual Summary Cards */
+
+.calendarYearlyCategoryCard,
+.calendarMonthlyOTPPurchaseCard,
+.calendarYearlyOTPMonthCard {
+    background-color: var(--theme-surface);
+}
+
+/* Summary Primary Text */
+
+.calendarSummaryHeading,
+.calendarSummaryAllowance,
+.calendarSSBHeading,
+.calendarSSBTotal,
+.calendarSSBExpenseName,
+.calendarSSBExpensePrice,
+.calendarSSBBreakdownTotalLabel,
+.calendarSSBBreakdownTotalAmount,
+.calendarYearlySummaryTitle,
+.calendarYearlyOverviewAmount,
+.calendarYearlySectionHeader,
+.calendarYearlySectionAmount,
+.calendarYearlyCategoryName,
+.calendarMonthlyOTPHeader,
+.calendarMonthlyOTPTitle,
+.calendarMonthlyOTPPurchaseName,
+.calendarCombinedMonthlyBudget,
+.calendarMonthlyDailyHeading,
+.calendarYearlyOTPHeader,
+.calendarYearlyOTPTitle,
+.calendarYearlyOTPMonthName {
+    color: var(--theme-text);
+}
+
+
+/* Neutral Summary Amounts */
+
+.calendarYearlyValueAmount:not(.calendarYearlyPositive):not(.calendarYearlyNegative),
+.calendarMonthlyOTPValueAmount:not(.calendarMonthlyOTPGreen):not(.calendarMonthlyOTPYellow):not(.calendarMonthlyOTPRed):not(.calendarMonthlyOTPMuted),
+.calendarYearlyOTPValueAmount:not(.calendarYearlyOTPGreen):not(.calendarYearlyOTPYellow):not(.calendarYearlyOTPRed):not(.calendarYearlyOTPMuted) {
+    color: var(--theme-text);
+}
+
+/* Summary Secondary Text */
+
+.calendarSummaryLabel,
+.calendarSummaryPercentage,
+.calendarSSBArrow,
+.calendarYearlyOverviewLabel,
+.calendarYearlySectionArrow,
+.calendarYearlyValueLabel,
+.calendarMonthlyOTPArrow,
+.calendarMonthlyOTPValueLabel,
+.calendarMonthlyOTPRecordsArrow,
+.calendarMonthlyOTPPurchaseDate,
+.calendarCombinedMonthlyLabel,
+.calendarYearlyOTPArrow,
+.calendarYearlyOTPValueLabel,
+.calendarYearlyOTPDropdownArrow {
+    color: var(--theme-text-secondary);
+}
+
+
+/* Summary Muted Text */
+
+.calendarSSBCount,
+.calendarSSBDeletedLabel,
+.calendarYearlyOverviewDescription,
+.calendarYearlyCategoryMeta,
+.calendarMonthlyOTPEmpty,
+.calendarCombinedMonthlyDescription,
+.calendarYearlyOTPDescription,
+.calendarYearlyOTPEmpty,
+.calendarYearlyOTPMonthStatus,
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPMuted,
+.calendarYearlyOTPValueAmount.calendarYearlyOTPMuted {
+    color: var(--theme-text-muted);
+}
+
+/* Summary Dividers */
+
+.calendarSSBBreakdown,
+.calendarSSBBreakdownTotal,
+.calendarYearlyOverviewWarning,
+.calendarYearlySectionDetails,
+.calendarMonthlyOTPContent,
+.calendarMonthlyOTPRecords,
+.calendarYearlyOTPContent,
+.calendarYearlyOTPDropdown {
+    border-color: var(--theme-divider);
+}
+
+.calendarYearlyOverviewDivider,
+.calendarCombinedMonthlyDivider {
+    background-color: var(--theme-divider);
+}
+
+
+/* Summary Progress Tracks */
+
+.calendarSummaryProgress,
+.calendarYearlyProgressTrack,
+.calendarMonthlyOTPProgressTrack {
+    background-color: var(--theme-border);
+}
+
+/* Summary Dropdown Buttons */
+
+.calendarMonthlyOTPRecordsHeader,
+.calendarYearlyOTPDropdownHeader {
+    background-color: var(--theme-background);
+    color: var(--theme-text);
+}
+
+.calendarMonthlyOTPRecordsHeader:active,
+.calendarYearlyOTPDropdownHeader:active,
+.calendarMonthlyOTPHeader:active,
+.calendarYearlyOTPHeader:active {
+    background-color: var(--theme-border);
+}
+
+/* ========================================
+   THEME — FINANCIAL TEXT AND VALIDATION
+======================================== */
+
+/* Positive Financial Text */
+
+.savedTally,
+.positiveTotal,
+#dailyMonthlyRemaining,
+#dailyMonthlyRemaining.budgetRemaining,
+#dailyNoSpendMessage.noSpendSuccess,
+#dailyTodayPurchaseCount.noSpendSuccess,
+#proratedAllowanceAmount,
+#allowancePreviewCurrentAmount,
+#allowancePreviewNextAmount,
+#monthlyPricePreviewCurrentAmount,
+#monthlyPricePreviewNextAmount,
+#monthlyDeletePreviewNextAmount,
+#yearlyPricePreviewCurrentAmount,
+#yearlyPricePreviewNextAmount,
+#yearlyDeletePreviewNextAmount,
+.calendarGreenText,
+.calendarYearlyPositive,
+.calendarYearlyPercentageGreen,
+#otpPreviewCurrentAmount,
+#otpPreviewNextAmount,
+#otpRemainingAllowance,
+#otpRemainingAllowance.budgetRemaining,
+#otpPurchaseSuccessMessage,
+#otpEditSuccessMessage,
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPGreen,
+.calendarYearlyOTPValueAmount.calendarYearlyOTPGreen {
+    color: var(--theme-financial-green);
+}
+
+/* Financial Warning Text */
+
+#dailyAllowanceRequiredMessage,
+#dailyMonthlyRemaining.budgetReached,
+.calendarYellowText,
+.calendarYearlyOverviewWarning,
+.calendarYearlySectionNotice,
+.calendarYearlyPercentageYellow,
+#otpAllowanceRequiredMessage,
+#otpRemainingAllowance.budgetReached,
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPYellow,
+.calendarCombinedMonthlyWarning,
+.calendarYearlyOTPWarning,
+.calendarYearlyOTPValueAmount.calendarYearlyOTPYellow,
+.otpAllowanceMonthChangeWarning {
+    color: var(--theme-financial-yellow);
+}
+
+
+/* Gold Day Text */
+
+.calendarGoldText {
+    color: var(--theme-financial-gold);
+}
+
+/* Negative Financial Text */
+
+.buckedTally,
+.negativeTotal,
+#monthlyTotal,
+#yearlyTotal,
+#dailyMonthlySpent,
+#dailyMonthlyRemaining.budgetExceeded,
+.calendarRedText,
+.calendarYearlySpendingAmount,
+.calendarYearlyNegative,
+.calendarYearlyPercentageRed,
+#otpRemainingAllowance.budgetExceeded,
+.calendarDailyOTPPurchase .calendarDetailsPurchasePrice,
+.calendarMonthlyOTPAmount,
+.calendarMonthlyOTPValueAmount.calendarMonthlyOTPRed,
+.calendarMonthlyOTPPurchasePrice,
+.calendarCombinedMonthlySpending,
+.calendarYearlyOTPAmount,
+.calendarYearlyOTPValueAmount.calendarYearlyOTPRed {
+    color: var(--theme-financial-red);
+}
+
+/* Validation and Destructive Actions */
+
+.deleteButton,
+.expenseActions .deleteButton,
+#purchaseOptionScreen > #deletePurchaseOptionButton,
+#dailyExpenseCount.limitReached,
+#dailyExpenseLimitMessage,
+#dailyCategoryCount.limitReached,
+#dailyCategoryLimitMessage,
+#purchaseOptionCount.limitReached,
+#monthlyExpenseCount.limitReached,
+#monthlyExpenseLimitMessage,
+#yearlyExpenseCount.limitReached,
+#yearlyExpenseLimitMessage,
+#allowanceValidationMessage,
+#monthlyPriceValidationMessage,
+#yearlyPriceValidationMessage,
+#otpAllowanceValidationMessage,
+#otpPurchaseValidationMessage,
+#otpEditValidationMessage,
+#otpDeleteValidationMessage,
+.otpDeleteHeading,
+.otpDeleteWarning {
+    color: var(--theme-financial-red);
+}
+
+
+/* Invalid Input Fields */
+
+#regularAllowanceInput.allowanceInputInvalid,
+#customAllowanceInput.allowanceInputInvalid,
+#regularMonthlyPriceInput.allowanceInputInvalid,
+#otpAllowanceInput.allowanceInputInvalid,
+#otpPurchaseNameInput.otpInputInvalid,
+#otpPurchaseCostInput.otpInputInvalid,
+#otpEditNameInput.otpInputInvalid,
+#otpEditCostInput.otpInputInvalid {
+    background-color: var(--theme-invalid-background);
+    border-color: var(--theme-invalid-border);
+}
+
+
+/* Add Expense Buttons */
+
+.screen > .addExpenseButton {
+    color: var(--theme-brand-highlight);
+}
+
+#regularYearlyPriceInput.invalid {
+    background-color: var(--theme-invalid-background);
+    border-color: var(--theme-invalid-border);
+}
+
+/* Final Theme Refinements */
+
+.expenseDragHandle {
+    background-color: var(--theme-surface-raised);
+    color: var(--theme-text-secondary);
+}
+
+.expenseDragHandle:active {
+    color: var(--theme-text);
+}
+
+.expenseDragChosen .expenseDragHandle {
+    background-color: var(--theme-border);
+    color: var(--theme-text);
+}
+
+.monthlyTotalPanel span,
+#dailyMonthlyRemaining.budgetUnset {
+    color: var(--theme-text-muted);
+}
+
+#yearlyExpensePrice {
+    color: var(--theme-text);
+}
+
+.calendarDailyOTPPurchase
+.calendarDetailsPurchasePrice {
+    color: var(--theme-financial-red);
 }
 

@@ -873,8 +873,8 @@ function updateMonthlyDeleteForm() {
 
 
     currentAmount.style.color = keepCurrentMonth
-        ? "#ffffff"
-        : "#4ade80";
+    ? "var(--theme-text)"
+    : "var(--theme-financial-green)";
 
 
     document.getElementById(
@@ -990,9 +990,9 @@ function openMonthlyDeleteScreen() {
 
     // Reset the preview colour.
 
-    document.getElementById(
-        "monthlyDeletePreviewCurrentAmount"
-    ).style.color = "#ffffff";
+document.getElementById(
+    "monthlyDeletePreviewCurrentAmount"
+).style.color = "var(--theme-text)";
 
 
    // Enable deletion after initialization.
@@ -10027,8 +10027,8 @@ function updateYearlyDeleteForm() {
         formatCurrency(previewCurrentPrice);
 
     currentPreview.style.color = keepCurrentYear
-        ? "#ffffff"
-        : "#22c55e";
+    ? "var(--theme-text)"
+    : "var(--theme-financial-green)";
 
 
     // Future costs are always removed
@@ -10153,8 +10153,8 @@ function openYearlyDeleteScreen() {
         formatCurrency(currentYearPrice);
 
     currentPreview.style.color = hasCurrentYearCost
-        ? "#ffffff"
-        : "#22c55e";
+    ? "var(--theme-text)"
+    : "var(--theme-financial-green)";
 
     document.getElementById("yearlyDeletePreviewNextAmount")
         .textContent = formatCurrency(0);
@@ -15003,6 +15003,7 @@ function updateSeasonalFireworks() {
     ).matches;
 
     if (
+        appPreferences.seasonalEffects &&
         isNewYearsEve() &&
         !document.hidden &&
         !reducedMotion
@@ -15013,6 +15014,7 @@ function updateSeasonalFireworks() {
     } else {
 
         stopFireworks();
+
     }
 }
 
@@ -15041,11 +15043,475 @@ window.matchMedia(
     updateSeasonalFireworks
 );
 
-setInterval(updateSeasonalFireworks, 1000);
+/* ========================================
+   GLOBAL MENU
+======================================== */
 
-updateSeasonalFireworks();
+function openGlobalMenu() {
 
-initializeSnowfall();
+    const panel =
+        document.getElementById("globalMenuPanel");
+
+    const overlay =
+        document.getElementById("globalMenuOverlay");
+
+    const button =
+        document.getElementById("globalMenuButton");
+
+    panel.inert = false;
+
+    panel.classList.add("menuOpen");
+    overlay.classList.add("menuOpen");
+
+    document.body.classList.add("globalMenuOpen");
+
+    button.setAttribute("aria-expanded", "true");
+
+    document.getElementById(
+        "closeGlobalMenuButton"
+    ).focus({ preventScroll: true });
+}
+
+
+function closeGlobalMenu() {
+
+    const panel =
+        document.getElementById("globalMenuPanel");
+
+    const overlay =
+        document.getElementById("globalMenuOverlay");
+
+    const button =
+        document.getElementById("globalMenuButton");
+
+    button.focus({ preventScroll: true });
+
+    panel.inert = true;
+
+    panel.classList.remove("menuOpen");
+    overlay.classList.remove("menuOpen");
+
+    document.body.classList.remove("globalMenuOpen");
+
+    button.setAttribute("aria-expanded", "false");
+}
+
+
+function openCalendarFromMenu() {
+
+    closeGlobalMenu();
+
+    const calendarScreen =
+        document.getElementById("calendarScreen");
+
+    if (!calendarScreen.classList.contains("active")) {
+        toggleGlobalCalendar();
+    }
+}
+
+
+/* Menu Keyboard Controls */
+
+document.addEventListener("keydown", function(event) {
+
+    const panel =
+        document.getElementById("globalMenuPanel");
+
+    if (!panel.classList.contains("menuOpen")) {
+        return;
+    }
+
+    if (event.key === "Escape") {
+        event.preventDefault();
+        closeGlobalMenu();
+    }
+
+    if (event.key === "Tab") {
+
+        const buttons = panel.querySelectorAll(
+            "button:not(:disabled)"
+        );
+
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+
+        if (event.shiftKey &&
+            document.activeElement === first) {
+
+            event.preventDefault();
+            last.focus();
+
+        } else if (!event.shiftKey &&
+                   document.activeElement === last) {
+
+            event.preventDefault();
+            first.focus();
+        }
+    }
+});
+
+/* ========================================
+   SETTINGS NAVIGATION
+======================================== */
+
+let settingsReturnScreen = "homeScreen";
+
+
+function openSettingsScreen() {
+
+    const activeScreen =
+        document.querySelector(".screen.active");
+
+    if (activeScreen &&
+        activeScreen.id !== "settingsScreen") {
+
+        settingsReturnScreen = activeScreen.id;
+
+    }
+
+    closeGlobalMenu();
+
+syncSettingsControls();
+
+showScreen("settingsScreen");
+}
+
+
+function closeSettingsScreen() {
+
+    const returnScreen =
+        document.getElementById(settingsReturnScreen);
+
+    showScreen(
+        returnScreen
+            ? settingsReturnScreen
+            : "homeScreen"
+    );
+
+}
+
+/* ========================================
+   APP PREFERENCES
+======================================== */
+
+const DEFAULT_APP_PREFERENCES = Object.freeze({
+    theme: "dark",
+    seasonalEffects: true,
+    iconAnimations: true,
+    hapticFeedback: true
+});
+
+let appPreferences = {
+    ...DEFAULT_APP_PREFERENCES
+};
+
+function loadAppPreferences() {
+
+    appPreferences = {
+        ...DEFAULT_APP_PREFERENCES
+    };
+
+    try {
+
+        const savedPreferences =
+            localStorage.getItem("appPreferences");
+
+        if (!savedPreferences) {
+            return;
+        }
+
+        const parsed = JSON.parse(savedPreferences);
+
+        if (!parsed || typeof parsed !== "object") {
+            return;
+        }
+
+        if (["dark", "light"].includes(parsed.theme)) {
+            appPreferences.theme = parsed.theme;
+        }
+
+        const booleanPreferences = [
+    "seasonalEffects",
+    "iconAnimations",
+    "hapticFeedback"
+];
+
+        booleanPreferences.forEach(key => {
+
+            if (typeof parsed[key] === "boolean") {
+                appPreferences[key] = parsed[key];
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error(
+            "Unable to load app preferences:",
+            error
+        );
+
+    }
+}
+
+function saveAppPreferences() {
+
+    try {
+
+        localStorage.setItem(
+            "appPreferences",
+            JSON.stringify(appPreferences)
+        );
+
+        return true;
+
+    } catch (error) {
+
+        console.error(
+            "Unable to save app preferences:",
+            error
+        );
+
+        return false;
+
+    }
+}
+
+function updateAppPreference(key, value) {
+
+    if (!Object.prototype.hasOwnProperty.call(
+        DEFAULT_APP_PREFERENCES, key
+    )) {
+        return false;
+    }
+
+    if (key === "theme") {
+
+        if (!["dark", "light"].includes(value)) {
+            return false;
+        }
+
+    } else if (typeof value !== "boolean") {
+
+        return false;
+
+    }
+
+    const previousValue = appPreferences[key];
+
+    appPreferences[key] = value;
+
+    if (!saveAppPreferences()) {
+
+        appPreferences[key] = previousValue;
+
+        return false;
+
+    }
+
+    return true;
+}
+
+function syncSettingsControls() {
+
+    document.getElementById(
+        "themePreference"
+    ).value = appPreferences.theme;
+
+    document.getElementById(
+        "seasonalEffectsPreference"
+    ).checked = appPreferences.seasonalEffects;
+
+    document.getElementById(
+        "iconAnimationsPreference"
+    ).checked = appPreferences.iconAnimations;
+
+    document.getElementById(
+        "hapticFeedbackPreference"
+    ).checked = appPreferences.hapticFeedback;
+
+}
+
+/* ========================================
+   APP THEME MANAGEMENT
+======================================== */
+
+function applyAppTheme() {
+
+    document.documentElement.dataset.theme =
+        appPreferences.theme;
+
+}
+
+function changeAppTheme(theme) {
+
+    const saved = updateAppPreference("theme", theme);
+
+    if (!saved) {
+
+        syncSettingsControls();
+
+        alert("Unable to save your theme preference.");
+
+        return;
+
+    }
+
+    applyAppTheme();
+
+    syncSettingsControls();
+
+}
+
+loadAppPreferences();
+applyAppTheme();
+syncSettingsControls();
+
+
+
+/* ========================================
+   SEASONAL EFFECTS MANAGER
+======================================== */
+
+let snowfallActive = false;
+
+
+/* Snowfall Schedule */
+
+function isSnowfallSeason(date = new Date()) {
+
+    const month = date.getMonth();
+
+    return (
+        month === 11 ||
+        month === 0 ||
+        month === 1
+    );
+}
+
+
+/* Start Snowfall */
+
+function startSnowfall() {
+
+    if (snowfallActive) return;
+
+    const container =
+        document.getElementById("snowBackground");
+
+    if (!container) return;
+
+    container.replaceChildren();
+
+    initializeSnowfall();
+
+    snowfallActive = true;
+}
+
+
+/* Stop Snowfall */
+
+function stopSnowfall() {
+
+    const container =
+        document.getElementById("snowBackground");
+
+    if (container && container.childElementCount) {
+
+        container.replaceChildren();
+
+    }
+
+    snowfallActive = false;
+}
+
+
+/* Snowfall Controller */
+
+function updateSeasonalSnowfall() {
+
+    const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+    ).matches;
+
+    if (
+        appPreferences.seasonalEffects &&
+        isSnowfallSeason() &&
+        !document.hidden &&
+        !reducedMotion
+    ) {
+
+        startSnowfall();
+
+    } else {
+
+        stopSnowfall();
+
+    }
+}
+
+
+/* Central Seasonal Effects Controller */
+
+function updateSeasonalEffects() {
+
+    updateSeasonalSnowfall();
+
+    updateSeasonalFireworks();
+
+}
+
+
+/* Settings Toggle */
+
+function changeSeasonalEffects(enabled) {
+
+    const saved = updateAppPreference(
+        "seasonalEffects",
+        enabled
+    );
+
+    syncSettingsControls();
+
+    if (!saved) {
+
+        alert("Unable to save your preference.");
+
+        return;
+    }
+
+    updateSeasonalEffects();
+}
+
+
+/* Initialization */
+
+updateSeasonalEffects();
+
+setInterval(updateSeasonalEffects, 1000);
+
+document.addEventListener(
+    "visibilitychange",
+    updateSeasonalEffects
+);
+
+window.addEventListener(
+    "pageshow",
+    updateSeasonalEffects
+);
+
+window.addEventListener(
+    "focus",
+    updateSeasonalEffects
+);
+
+window.matchMedia(
+    "(prefers-reduced-motion: reduce)"
+).addEventListener(
+    "change",
+    updateSeasonalEffects
+);
+
 
 /* ========================================
    ONE TIME PURCHASES - INITIALIZATION
