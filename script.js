@@ -15445,7 +15445,8 @@ const DEFAULT_APP_PREFERENCES = Object.freeze({
     theme: "dark",
     seasonalEffects: true,
     iconAnimations: true,
-    hapticFeedback: true
+    hapticFeedback: true,
+    soundFeedback: true
 });
 
 let appPreferences = {
@@ -15480,7 +15481,8 @@ function loadAppPreferences() {
         const booleanPreferences = [
     "seasonalEffects",
     "iconAnimations",
-    "hapticFeedback"
+    "hapticFeedback",
+    "soundFeedback"
 ];
 
         booleanPreferences.forEach(key => {
@@ -15576,6 +15578,10 @@ function syncSettingsControls() {
     document.getElementById(
         "hapticFeedbackPreference"
     ).checked = appPreferences.hapticFeedback;
+
+    document.getElementById(
+    "soundFeedbackPreference"
+).checked = appPreferences.soundFeedback;
 
 }
 
@@ -18238,6 +18244,7 @@ function activateQuickPurchaseLongPress() {
     openQuickPurchaseWheel();
 
     playHapticFeedback("wheelOpen");
+    playSoundFeedback("wheelOpen");
 
 }
 
@@ -18859,6 +18866,7 @@ const isNewSelection = Boolean(
 if (isNewSelection) {
 
     playHapticFeedback("purchaseSelection");
+    playSoundFeedback("purchaseSelection");
 
 }
 
@@ -19129,6 +19137,7 @@ function showQuickPurchaseConfirmation(purchase) {
     clearQuickPurchaseConfirmation();
 
     playHapticFeedback("purchaseSuccess");
+    playSoundFeedback("purchaseSuccess");
 
 
     const button = document.getElementById(
@@ -19436,6 +19445,7 @@ function setQuickPurchaseUndoSelection(purchase) {
 if (isNewUndoSelection) {
 
     playHapticFeedback("undoSelection");
+    playSoundFeedback("undoSelection");
 
 }
 
@@ -19698,6 +19708,7 @@ function showQuickPurchaseUndoConfirmation(purchase) {
     clearQuickPurchaseConfirmation();
 
     playHapticFeedback("undoSuccess");
+    playSoundFeedback("undoSuccess");
 
 
     const button = document.getElementById(
@@ -19880,6 +19891,39 @@ function changeHapticFeedback(enabled) {
 
 }
 
+function changeSoundFeedback(enabled) {
+
+    const saved = updateAppPreference(
+        "soundFeedback",
+        enabled
+    );
+
+    syncSettingsControls();
+
+    if (!saved) {
+
+        alert("Unable to save your preference.");
+
+        return;
+
+    }
+
+    if (enabled) {
+
+        unlockSoundFeedback().then(ready => {
+
+            if (ready) {
+
+                playSoundFeedback("wheelOpen");
+
+            }
+
+        });
+
+    }
+
+}
+
 function updateHapticCompatibilityNote() {
 
     document.getElementById(
@@ -19887,6 +19931,176 @@ function updateHapticCompatibilityNote() {
     ).hidden = supportsHapticFeedback();
 
 }
+
+/* ========================================
+   SOUND FEEDBACK ENGINE
+======================================== */
+
+let feedbackAudioContext = null;
+
+const SOUND_PATTERNS = Object.freeze({
+
+    wheelOpen: [
+        [0, 480, 0.045, 0.12]
+    ],
+
+    purchaseSelection: [
+        [0, 850, 0.025, 0.08]
+    ],
+
+    undoSelection: [
+        [0, 320, 0.035, 0.10]
+    ],
+
+    purchaseSuccess: [
+        [0, 650, 0.055, 0.12],
+        [0.065, 1000, 0.065, 0.10]
+    ],
+
+    undoSuccess: [
+        [0, 550, 0.055, 0.10],
+        [0.065, 280, 0.075, 0.10]
+    ]
+
+});
+
+
+async function unlockSoundFeedback() {
+
+    if (!appPreferences.soundFeedback) {
+        return false;
+    }
+
+    try {
+
+        const AudioContextClass =
+            window.AudioContext ||
+            window.webkitAudioContext;
+
+        if (!AudioContextClass) {
+            return false;
+        }
+
+        if (
+            !feedbackAudioContext ||
+            feedbackAudioContext.state === "closed"
+        ) {
+
+            feedbackAudioContext =
+                new AudioContextClass();
+
+        }
+
+        if (feedbackAudioContext.state !== "running") {
+
+            await feedbackAudioContext.resume();
+
+        }
+
+        return feedbackAudioContext.state === "running";
+
+    } catch (error) {
+
+        return false;
+
+    }
+
+}
+
+
+function playSoundFeedback(type) {
+
+    if (
+        !appPreferences.soundFeedback ||
+        document.hidden ||
+        !feedbackAudioContext ||
+        feedbackAudioContext.state !== "running"
+    ) {
+
+        return false;
+
+    }
+
+    const pattern = SOUND_PATTERNS[type];
+
+    if (!pattern) return false;
+
+    try {
+
+        const context = feedbackAudioContext;
+
+        const startTime = context.currentTime + 0.005;
+
+        pattern.forEach(
+            ([delay, frequency, duration, volume]) => {
+
+                const oscillator =
+                    context.createOscillator();
+
+                const gain = context.createGain();
+
+                const start = startTime + delay;
+
+                const end = start + duration;
+
+                oscillator.type = "triangle";
+                oscillator.frequency.value = frequency;
+
+                gain.gain.setValueAtTime(0.001, start);
+
+                gain.gain.linearRampToValueAtTime(
+                    volume,
+                    start + 0.003
+                );
+
+                gain.gain.exponentialRampToValueAtTime(
+                    0.001,
+                    end
+                );
+
+                oscillator.connect(gain);
+                gain.connect(context.destination);
+
+                oscillator.onended = () => {
+
+                    oscillator.disconnect();
+                    gain.disconnect();
+
+                };
+
+                oscillator.start(start);
+                oscillator.stop(end);
+
+            }
+        );
+
+        return true;
+
+    } catch (error) {
+
+        return false;
+
+    }
+
+}
+
+document.addEventListener(
+    "pointerdown",
+    unlockSoundFeedback,
+    { passive: true, capture: true }
+);
+
+document.addEventListener(
+    "touchend",
+    unlockSoundFeedback,
+    { passive: true, capture: true }
+);
+
+document.addEventListener(
+    "click",
+    unlockSoundFeedback,
+    { capture: true }
+);
 
 /* ========================================
    QUICK PURCHASE WHEEL ANIMATION

@@ -23,7 +23,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buck Up</title>
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=14">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -602,6 +602,21 @@ aria-controls="globalMenuPanel"
     Haptic feedback is not supported by
     your current browser or device.
 </p>
+
+<div class="settingsRow">
+
+    <span>Sound Feedback</span>
+
+    <label class="settingsSwitch">
+        <input
+            type="checkbox"
+            id="soundFeedbackPreference"
+            aria-label="Sound Feedback"
+            onchange="changeSoundFeedback(this.checked)">
+        <span class="settingsSlider"></span>
+    </label>
+
+</div>
 
     </div>
 
@@ -2781,7 +2796,7 @@ aria-controls="globalMenuPanel"
     </div>
 
     <script src="Sortable.min.js"></script>
-<script src="script.js?v=13"></script>
+<script src="script.js?v=14"></script>
 
 <!-- Quick Purchase Radial Wheel -->
 
