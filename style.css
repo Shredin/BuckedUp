@@ -6027,21 +6027,37 @@ body.globalMenuOpen {
 
     0% {
         opacity: 0;
-        transform: translate(-50%, -30px) rotateY(0deg);
+        transform: translate(-50%, -30px) scaleX(1);
     }
 
     1% {
         opacity: 1;
+        transform: translate(-50%, -30px) scaleX(1);
+    }
+
+    2% {
+        opacity: 1;
+        transform: translate(-50%, -20px) scaleX(0.4);
+    }
+
+    3% {
+        opacity: 1;
+        transform: translate(-50%, -10px) scaleX(1);
     }
 
     4% {
         opacity: 1;
-        transform: translate(-50%, 0) rotateY(360deg);
+        transform: translate(-50%, 0px) scaleX(0.7);
     }
 
-    5%, 100% {
+    5% {
         opacity: 0;
-        transform: translate(-50%, 8px) rotateY(360deg);
+        transform: translate(-50%, 8px) scaleX(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: translate(-50%, 8px) scaleX(1);
     }
 
 }
