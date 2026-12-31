@@ -18176,6 +18176,8 @@ function startQuickPurchaseGesture(event) {
 
     if (quickPurchaseGesture) return;
 
+        clearQuickPurchaseConfirmation();
+
 
     const button = event.currentTarget;
 
@@ -18221,17 +18223,6 @@ function activateQuickPurchaseLongPress() {
     gesture.longPress = true;
 
 
-    if (getQuickPurchases().length === 0) {
-
-        resetQuickPurchaseGesture();
-
-        openQuickPurchaseManagementScreen();
-
-        return;
-
-    }
-
-
     const button = document.getElementById(
         "quickPurchaseButton"
     );
@@ -18245,6 +18236,8 @@ function activateQuickPurchaseLongPress() {
 
 
     openQuickPurchaseWheel();
+
+    playHapticFeedback("wheelOpen");
 
 }
 
@@ -18329,6 +18322,8 @@ function finishQuickPurchaseGesture(event) {
 
     let purchaseToRecord = null;
 
+    let purchaseToUndo = null;
+
 
     if (
         gesture.longPress &&
@@ -18342,7 +18337,13 @@ function finishQuickPurchaseGesture(event) {
 
         // Preserve the selection before resetting.
 
-        if (selectedQuickPurchase) {
+        if (selectedQuickPurchaseUndo) {
+
+            purchaseToUndo = {
+                ...selectedQuickPurchaseUndo
+            };
+
+        } else if (selectedQuickPurchase) {
 
             purchaseToRecord = {
                 ...selectedQuickPurchase
@@ -18367,13 +18368,20 @@ function finishQuickPurchaseGesture(event) {
     }
 
 
-    // Record only a valid selection.
+    // Process Undo independently of purchases.
+
+    if (purchaseToUndo) {
+
+        undoSelectedQuickPurchase(purchaseToUndo);
+
+        return;
+
+    }
+
 
     if (purchaseToRecord) {
 
-        recordSelectedQuickPurchase(
-            purchaseToRecord
-        );
+        recordSelectedQuickPurchase(purchaseToRecord);
 
     }
 
@@ -18576,6 +18584,16 @@ function renderQuickPurchaseWheel() {
 
         item.style.top = `calc(50% + ${y}px)`;
 
+        item.style.setProperty(
+    "--wheel-start-x",
+    `${-x}px`
+);
+
+item.style.setProperty(
+    "--wheel-start-y",
+    `${-y}px`
+);
+
         item.dataset.position = shortcut.position;
 
         item.dataset.categoryId = shortcut.categoryId;
@@ -18590,6 +18608,8 @@ function renderQuickPurchaseWheel() {
 
 
 function openQuickPurchaseWheel() {
+
+    clearQuickPurchaseWheelAnimation();
 
     const overlay = document.getElementById(
         "quickPurchaseWheelOverlay"
@@ -18625,7 +18645,7 @@ function openQuickPurchaseWheel() {
 
     }
 
-    // Keep the entire wheel within the viewport.
+    // Complete wheel layout dimensions.
 
     const screenPadding = 8;
 
@@ -18633,41 +18653,64 @@ function openQuickPurchaseWheel() {
 
     const halfWheel = wheelSize / 2;
 
+    const undoGap = 16;
+
+    const undoHeight = 60;
+
+    const totalHeight =
+        wheelSize + undoGap + undoHeight;
+
     const viewportWidth = window.innerWidth;
 
     const viewportHeight = window.innerHeight;
 
-    // Scale down only when necessary on smaller screens.
+    // Scale the entire layout when necessary.
 
     const scale = Math.max(
         0.1,
         Math.min(
             1,
             (viewportWidth - screenPadding * 2) / wheelSize,
-            (viewportHeight - screenPadding * 2) / wheelSize
+            (viewportHeight - screenPadding * 2) / totalHeight
         )
     );
 
-    const safeDistance =
+    // Calculate individual safe boundaries.
+
+    const safeLeft =
         halfWheel * scale + screenPadding;
 
+    const safeRight =
+        halfWheel * scale + screenPadding;
+
+    const safeTop =
+        halfWheel * scale + screenPadding;
+
+    const safeBottom =
+        (halfWheel + undoGap + undoHeight) * scale
+        + screenPadding;
+
+    // Keep the complete layout on screen.
+
     centerX = Math.max(
-        safeDistance,
+        safeLeft,
         Math.min(
             centerX,
-            viewportWidth - safeDistance
+            viewportWidth - safeRight
         )
     );
 
     centerY = Math.max(
-        safeDistance,
+        safeTop,
         Math.min(
             centerY,
-            viewportHeight - safeDistance
+            viewportHeight - safeBottom
         )
     );
 
     renderQuickPurchaseWheel();
+
+    updateQuickPurchaseUndoAvailability();
 
     wheel.style.left = `${centerX}px`;
 
@@ -18678,18 +18721,16 @@ function openQuickPurchaseWheel() {
 
     overlay.hidden = false;
 
+    playQuickPurchaseWheelOpening();
+
 }
 
 
 function closeQuickPurchaseWheel() {
 
-    const overlay = document.getElementById(
-        "quickPurchaseWheelOverlay"
-    );
-
-    overlay.hidden = true;
-
     setQuickPurchaseWheelSelection(null);
+
+    playQuickPurchaseWheelClosing();
 
 }
 
@@ -18716,6 +18757,23 @@ function updateQuickPurchaseWheelSelection(event) {
         return;
 
     }
+
+const undoPurchase =
+    getQuickPurchaseUndoAtPointer(event);
+
+if (undoPurchase) {
+
+    if (!selectedQuickPurchaseUndo) {
+
+        setQuickPurchaseWheelSelection(null);
+
+    }
+
+    setQuickPurchaseUndoSelection(undoPurchase);
+
+    return;
+
+}
 
     const items = document.querySelectorAll(
         ".quickPurchaseWheelItem"
@@ -18781,6 +18839,34 @@ function updateQuickPurchaseWheelSelection(event) {
 }
 
 function setQuickPurchaseWheelSelection(shortcut) {
+
+    const previousSelection = selectedQuickPurchase;
+
+const isNewSelection = Boolean(
+
+    shortcut && (
+
+        !previousSelection ||
+
+        previousSelection.categoryId !== shortcut.categoryId ||
+
+        previousSelection.optionId !== shortcut.optionId
+
+    )
+
+);
+
+if (isNewSelection) {
+
+    playHapticFeedback("purchaseSelection");
+
+}
+
+    setQuickPurchaseUndoSelection(null);
+
+document.getElementById(
+    "quickPurchaseWheelPreviewHint"
+).textContent = "Release to record";
 
     selectedQuickPurchase = shortcut;
 
@@ -18848,9 +18934,6 @@ function recordSelectedQuickPurchase(shortcut) {
 
     if (!shortcut) return null;
 
-
-    // Confirm the shortcut still exists.
-
     const currentShortcut = getQuickPurchase(
         shortcut.categoryId,
         shortcut.optionId
@@ -18858,8 +18941,41 @@ function recordSelectedQuickPurchase(shortcut) {
 
     if (!currentShortcut) {
 
+        alert("This Quick Purchase is no longer available.");
+
+        return null;
+
+    }
+
+
+    // Invalidate the previous Undo reference
+    // before recording a new purchase.
+
+    let previousReference;
+
+    try {
+
+        previousReference = localStorage.getItem(
+            QUICK_PURCHASE_UNDO_STORAGE_KEY
+        );
+
+        if (previousReference !== null) {
+
+            localStorage.removeItem(
+                QUICK_PURCHASE_UNDO_STORAGE_KEY
+            );
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Unable to prepare Quick Purchase:",
+            error
+        );
+
         alert(
-            "This Quick Purchase is no longer available."
+            "Unable to record Quick Purchase. Please try again."
         );
 
         return null;
@@ -18867,20 +18983,63 @@ function recordSelectedQuickPurchase(shortcut) {
     }
 
 
-    // Use the shared Daily Expense recording system.
+    let purchase = null;
 
-    const purchase = recordDailyPurchaseForCategory(
+    try {
 
-        shortcut.categoryId,
+        purchase = recordDailyPurchaseForCategory(
+            shortcut.categoryId,
+            shortcut.optionId,
+            shortcut.price
+        );
 
-        shortcut.optionId,
+    } catch (error) {
 
-        shortcut.price
+        console.error(
+            "Unable to record Quick Purchase:",
+            error
+        );
 
-    );
+        alert(
+            "Unable to record Quick Purchase. Please try again."
+        );
+
+    }
 
 
-    if (!purchase) return null;
+    // Restore the previous Undo reference
+    // if the new purchase failed.
+
+    if (!purchase) {
+
+        if (previousReference !== null) {
+
+            try {
+
+                localStorage.setItem(
+                    QUICK_PURCHASE_UNDO_STORAGE_KEY,
+                    previousReference
+                );
+
+            } catch (error) {
+
+                console.error(
+                    "Unable to restore Undo reference:",
+                    error
+                );
+
+            }
+
+        }
+
+        return null;
+
+    }
+
+
+    rememberLastQuickPurchase(purchase);
+
+    showQuickPurchaseConfirmation(purchase);
 
 
     console.log(
@@ -18891,6 +19050,974 @@ function recordSelectedQuickPurchase(shortcut) {
     return purchase;
 
 }
+
+/* ========================================
+   QUICK PURCHASE UNDO AVAILABILITY
+======================================== */
+
+function updateQuickPurchaseUndoAvailability() {
+
+    const undoButton = document.getElementById(
+        "quickPurchaseWheelUndo"
+    );
+
+    const purchase = getLastQuickPurchase();
+
+    undoButton.setAttribute(
+        "aria-disabled",
+        purchase ? "false" : "true"
+    );
+
+}
+
+/* ========================================
+   QUICK PURCHASE SUCCESS FEEDBACK
+======================================== */
+
+let quickPurchaseAnimationTimer = null;
+
+let quickPurchaseConfirmationTimer = null;
+
+
+function clearQuickPurchaseConfirmation() {
+
+        clearTimeout(quickPurchaseLabelTimer);
+
+    quickPurchaseLabelTimer = null;
+
+    clearTimeout(quickPurchaseAnimationTimer);
+
+    clearTimeout(quickPurchaseConfirmationTimer);
+
+    quickPurchaseAnimationTimer = null;
+
+    quickPurchaseConfirmationTimer = null;
+
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+        button.classList.remove(
+
+    "quickPurchaseSuccess",
+
+    "quickPurchaseConfirmed",
+
+    "quickPurchaseLabelTransition",
+
+    "quickPurchaseUndone",
+
+    "quickPurchaseUndoConfirmed"
+
+);
+
+
+    button.querySelector(":scope > span")
+        .textContent = "Quick Purchase";
+
+}
+
+
+function showQuickPurchaseConfirmation(purchase) {
+
+    if (!purchase) return;
+
+
+    // Clear any previous confirmation.
+
+    clearQuickPurchaseConfirmation();
+
+    playHapticFeedback("purchaseSuccess");
+
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+    const label = button.querySelector(
+        ":scope > span"
+    );
+
+
+    // Display the successfully recorded purchase.
+
+        transitionQuickPurchaseLabel(
+
+        `✓ ${purchase.name} · $${(purchase.price / 100).toFixed(2)}`,
+
+        true
+
+    );
+
+
+    // Respect animation preferences.
+
+    const animationsAllowed =
+
+        appPreferences.iconAnimations &&
+
+        !window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+
+    if (animationsAllowed) {
+
+        // Allow the animation to restart
+        // for consecutive purchases.
+
+        void button.offsetWidth;
+
+
+        button.classList.add(
+            "quickPurchaseSuccess"
+        );
+
+
+        quickPurchaseAnimationTimer = setTimeout(() => {
+
+            button.classList.remove(
+                "quickPurchaseSuccess"
+            );
+
+            quickPurchaseAnimationTimer = null;
+
+        }, 900);
+
+    }
+
+
+        quickPurchaseConfirmationTimer = setTimeout(() => {
+
+        transitionQuickPurchaseLabel(
+            "Quick Purchase"
+        );
+
+        quickPurchaseConfirmationTimer = null;
+
+    }, 2500);
+
+}
+
+let quickPurchaseLabelTimer = null;
+
+
+function transitionQuickPurchaseLabel(
+    text,
+    confirmed = false,
+    undone = false
+) {
+
+    clearTimeout(quickPurchaseLabelTimer);
+
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+    const label = button.querySelector(
+        ":scope > span"
+    );
+
+
+    function applyLabel() {
+
+        label.textContent = text;
+
+        button.classList.toggle(
+            "quickPurchaseConfirmed",
+            confirmed
+        );
+
+        button.classList.toggle(
+            "quickPurchaseUndoConfirmed",
+            undone
+        );
+
+        button.classList.remove(
+            "quickPurchaseLabelTransition"
+        );
+
+        quickPurchaseLabelTimer = null;
+
+    }
+
+
+    if (
+        !appPreferences.iconAnimations ||
+        window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches
+    ) {
+
+        applyLabel();
+
+        return;
+
+    }
+
+
+    button.classList.add(
+        "quickPurchaseLabelTransition"
+    );
+
+
+    quickPurchaseLabelTimer = setTimeout(
+        applyLabel,
+        150
+    );
+
+}
+
+/* ========================================
+   QUICK PURCHASE UNDO TRACKING
+======================================== */
+
+const QUICK_PURCHASE_UNDO_STORAGE_KEY =
+    "lastQuickPurchase";
+
+
+function rememberLastQuickPurchase(purchase) {
+
+    const reference = {
+
+        purchaseId: purchase.id,
+
+        categoryId: purchase.categoryId,
+
+        dateKey: purchase.dateKey
+
+    };
+
+    try {
+
+        localStorage.setItem(
+            QUICK_PURCHASE_UNDO_STORAGE_KEY,
+            JSON.stringify(reference)
+        );
+
+        return true;
+
+    } catch (error) {
+
+        clearLastQuickPurchase();
+
+        console.error(
+            "Unable to save Quick Purchase undo reference:",
+            error
+        );
+
+        return false;
+
+    }
+
+}
+
+
+function clearLastQuickPurchase() {
+
+    try {
+
+        localStorage.removeItem(
+            QUICK_PURCHASE_UNDO_STORAGE_KEY
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Unable to clear Quick Purchase undo reference:",
+            error
+        );
+
+    }
+
+}
+
+
+function getLastQuickPurchase() {
+
+    try {
+
+        const reference = JSON.parse(
+            localStorage.getItem(
+                QUICK_PURCHASE_UNDO_STORAGE_KEY
+            )
+        );
+
+        if (!reference) return null;
+
+
+        // Undo is only available on the purchase date.
+
+        if (reference.dateKey !== getLocalDateKey()) {
+
+            clearLastQuickPurchase();
+
+            return null;
+
+        }
+
+
+        // Retrieve the actual spending record.
+
+        const activity = getDailyCategoryActivity(
+
+            reference.categoryId,
+
+            reference.dateKey
+
+        );
+
+        const purchase = activity?.purchases?.find(
+            item => item.id === reference.purchaseId
+        );
+
+
+        // The purchase may have already been deleted.
+
+        if (!purchase) {
+
+            clearLastQuickPurchase();
+
+            return null;
+
+        }
+
+
+        return {
+
+            ...purchase,
+
+            categoryId: reference.categoryId,
+
+            categoryName: activity.categoryName,
+
+            dateKey: reference.dateKey
+
+        };
+
+    } catch (error) {
+
+        clearLastQuickPurchase();
+
+        console.error(
+            "Unable to retrieve Quick Purchase undo reference:",
+            error
+        );
+
+        return null;
+
+    }
+
+}
+
+/* ========================================
+   QUICK PURCHASE UNDO SELECTION
+======================================== */
+
+let selectedQuickPurchaseUndo = null;
+
+
+function setQuickPurchaseUndoSelection(purchase) {
+
+    const isNewUndoSelection = Boolean(
+
+    purchase && (
+
+        !selectedQuickPurchaseUndo ||
+
+        selectedQuickPurchaseUndo.id !== purchase.id
+
+    )
+
+);
+
+if (isNewUndoSelection) {
+
+    playHapticFeedback("undoSelection");
+
+}
+
+    selectedQuickPurchaseUndo = purchase;
+
+    const undoButton = document.getElementById(
+        "quickPurchaseWheelUndo"
+    );
+
+    const center = document.querySelector(
+        ".quickPurchaseWheelCenter"
+    );
+
+    undoButton.classList.toggle(
+        "undoSelected",
+        Boolean(purchase)
+    );
+
+    center.classList.toggle(
+        "undoSelection",
+        Boolean(purchase)
+    );
+
+    if (!purchase) return;
+
+
+    center.classList.add("hasSelection");
+
+
+    document.getElementById(
+        "quickPurchaseWheelDefault"
+    ).hidden = true;
+
+
+    document.getElementById(
+        "quickPurchaseWheelPreview"
+    ).hidden = false;
+
+
+    document.getElementById(
+        "quickPurchaseWheelPreviewName"
+    ).textContent = purchase.name;
+
+
+    document.getElementById(
+        "quickPurchaseWheelPreviewPrice"
+    ).textContent =
+        `$${(purchase.price / 100).toFixed(2)}`;
+
+
+    document.getElementById(
+        "quickPurchaseWheelPreviewHint"
+    ).textContent = "Release to undo";
+
+}
+
+
+function getQuickPurchaseUndoAtPointer(event) {
+
+    const undoButton = document.getElementById(
+        "quickPurchaseWheelUndo"
+    );
+
+    if (
+        undoButton.getAttribute("aria-disabled") === "true"
+    ) {
+
+        return null;
+
+    }
+
+    const bounds = undoButton.getBoundingClientRect();
+
+    const inside =
+
+        event.clientX >= bounds.left &&
+
+        event.clientX <= bounds.right &&
+
+        event.clientY >= bounds.top &&
+
+        event.clientY <= bounds.bottom;
+
+
+    if (!inside) return null;
+
+
+    return getLastQuickPurchase();
+
+}
+
+/* ========================================
+   QUICK PURCHASE TRANSACTION REVERSAL
+======================================== */
+
+function undoSelectedQuickPurchase(selection) {
+
+    if (!selection) return null;
+
+    checkDailyDateTransition();
+
+
+    // Revalidate the eligible Undo target.
+
+    const purchase = getLastQuickPurchase();
+
+    if (
+        !purchase ||
+        purchase.id !== selection.id ||
+        purchase.categoryId !== selection.categoryId ||
+        purchase.dateKey !== selection.dateKey ||
+        purchase.price !== selection.price ||
+        purchase.name !== selection.name
+    ) {
+
+        alert(
+            "This Quick Purchase is no longer available " +
+            "to undo. Please try again."
+        );
+
+        return null;
+
+    }
+
+
+    const dateKey = purchase.dateKey;
+
+    const categoryId = purchase.categoryId;
+
+    const activity = getDailyCategoryActivity(
+        categoryId,
+        dateKey
+    );
+
+    if (!activity) return null;
+
+
+    // Locate the exact transaction.
+
+    const purchaseIndex = activity.purchases.findIndex(
+        item => item.id === purchase.id
+    );
+
+    if (purchaseIndex === -1) return null;
+
+
+    // Preserve the original day for rollback.
+
+    const previousDay = JSON.parse(
+        JSON.stringify(dailyActivity[dateKey])
+    );
+
+
+    try {
+
+        // Remove only the selected transaction.
+
+        activity.purchases.splice(purchaseIndex, 1);
+
+
+        // Remove empty activity records.
+
+        if (
+            activity.purchases.length === 0 &&
+            !activity.noSpend
+        ) {
+
+            delete dailyActivity[dateKey][categoryId];
+
+        }
+
+
+        if (
+            Object.keys(dailyActivity[dateKey]).length === 0
+        ) {
+
+            delete dailyActivity[dateKey];
+
+        }
+
+
+        // Persist the updated spending history.
+
+        saveDailyActivity();
+
+    } catch (error) {
+
+        // Restore the original records if saving fails.
+
+        dailyActivity[dateKey] = previousDay;
+
+        console.error(
+            "Unable to undo Quick Purchase:",
+            error
+        );
+
+        alert(
+            "Unable to undo this purchase. " +
+            "Please try again."
+        );
+
+        return null;
+
+    }
+
+
+    // Prevent repeated Undo attempts.
+
+    clearLastQuickPurchase();
+
+
+    // Refresh affected displays.
+
+    try {
+
+        updateDailyCategoryScreen();
+
+        renderDailyCategories();
+
+        renderCalendar();
+
+        if (selectedCalendarDate) {
+
+            renderCalendarDayDetails(
+                selectedCalendarDate
+            );
+
+        }
+
+    } catch (error) {
+
+        console.error(
+            "Quick Purchase undone, but display refresh failed:",
+            error
+        );
+
+    }
+
+    showQuickPurchaseUndoConfirmation(purchase);
+
+    console.log(
+        "Quick Purchase successfully undone:",
+        purchase
+    );
+
+
+    return purchase;
+
+}
+
+/* ========================================
+   QUICK PURCHASE UNDO CONFIRMATION
+======================================== */
+
+function showQuickPurchaseUndoConfirmation(purchase) {
+
+    if (!purchase) return;
+
+
+    clearQuickPurchaseConfirmation();
+
+    playHapticFeedback("undoSuccess");
+
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+
+    transitionQuickPurchaseLabel(
+
+        `↶ Undone: ${purchase.name} · ` +
+        `$${(purchase.price / 100).toFixed(2)}`,
+
+        false,
+
+        true
+
+    );
+
+
+    const animationsAllowed =
+
+        appPreferences.iconAnimations &&
+
+        !window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+
+    if (animationsAllowed) {
+
+        void button.offsetWidth;
+
+
+        button.classList.add(
+            "quickPurchaseUndone"
+        );
+
+
+        quickPurchaseAnimationTimer = setTimeout(() => {
+
+            button.classList.remove(
+                "quickPurchaseUndone"
+            );
+
+            quickPurchaseAnimationTimer = null;
+
+        }, 900);
+
+    }
+
+
+    quickPurchaseConfirmationTimer = setTimeout(() => {
+
+        transitionQuickPurchaseLabel(
+            "Quick Purchase"
+        );
+
+        quickPurchaseConfirmationTimer = null;
+
+    }, 2500);
+
+}
+
+/* ========================================
+   HAPTIC FEEDBACK ENGINE
+======================================== */
+
+const HAPTIC_PATTERNS = Object.freeze({
+
+    wheelOpen: 25,
+
+    purchaseSelection: 10,
+
+    undoSelection: 20,
+
+    purchaseSuccess: [25, 45, 25],
+
+    undoSuccess: [40, 35, 20]
+
+});
+
+
+function supportsHapticFeedback() {
+
+    return typeof navigator.vibrate === "function";
+
+}
+
+
+function playHapticFeedback(type) {
+
+    if (!appPreferences.hapticFeedback) {
+
+        return false;
+
+    }
+
+
+    if (!supportsHapticFeedback()) {
+
+        return false;
+
+    }
+
+
+    if (document.hidden) {
+
+        return false;
+
+    }
+
+
+    if (
+        !Object.prototype.hasOwnProperty.call(
+            HAPTIC_PATTERNS,
+            type
+        )
+    ) {
+
+        return false;
+
+    }
+
+
+    try {
+
+        return navigator.vibrate(
+            HAPTIC_PATTERNS[type]
+        );
+
+    } catch (error) {
+
+        return false;
+
+    }
+
+}
+
+/* ========================================
+   HAPTIC FEEDBACK PREFERENCE
+======================================== */
+
+function changeHapticFeedback(enabled) {
+
+    const saved = updateAppPreference(
+        "hapticFeedback",
+        enabled
+    );
+
+
+    syncSettingsControls();
+
+
+    if (!saved) {
+
+        alert("Unable to save your preference.");
+
+        return;
+
+    }
+
+
+    if (enabled) {
+
+        playHapticFeedback("wheelOpen");
+
+    } else if (supportsHapticFeedback()) {
+
+        try {
+
+            navigator.vibrate(0);
+
+        } catch (error) {
+
+            // Vibration cancellation is optional.
+
+        }
+
+    }
+
+}
+
+function updateHapticCompatibilityNote() {
+
+    document.getElementById(
+        "hapticCompatibilityNote"
+    ).hidden = supportsHapticFeedback();
+
+}
+
+/* ========================================
+   QUICK PURCHASE WHEEL ANIMATION
+======================================== */
+
+let quickPurchaseWheelAnimationTimer = null;
+
+
+function clearQuickPurchaseWheelAnimation() {
+
+    clearTimeout(
+        quickPurchaseWheelAnimationTimer
+    );
+
+    quickPurchaseWheelAnimationTimer = null;
+
+
+    const overlay = document.getElementById(
+        "quickPurchaseWheelOverlay"
+    );
+
+    overlay.classList.remove(
+
+    "wheelOpening",
+
+    "wheelClosing"
+
+);
+
+}
+
+
+function playQuickPurchaseWheelOpening() {
+
+    clearQuickPurchaseWheelAnimation();
+
+
+    if (
+        !appPreferences.iconAnimations ||
+        window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches
+    ) {
+
+        return;
+
+    }
+
+
+    const overlay = document.getElementById(
+        "quickPurchaseWheelOverlay"
+    );
+
+
+    void overlay.offsetWidth;
+
+
+    overlay.classList.add("wheelOpening");
+
+
+    quickPurchaseWheelAnimationTimer = setTimeout(() => {
+
+        clearQuickPurchaseWheelAnimation();
+
+    }, 240);
+
+}
+
+function playQuickPurchaseWheelClosing() {
+
+    const overlay = document.getElementById(
+        "quickPurchaseWheelOverlay"
+    );
+
+
+    if (overlay.hidden) return;
+
+
+    if (overlay.classList.contains("wheelClosing")) {
+
+        return;
+
+    }
+
+
+    const wasOpening =
+        overlay.classList.contains("wheelOpening");
+
+
+    clearQuickPurchaseWheelAnimation();
+
+
+    const animationsAllowed =
+
+        appPreferences.iconAnimations &&
+
+        !window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+
+    if (
+        !animationsAllowed ||
+        wasOpening ||
+        document.hidden
+    ) {
+
+        overlay.hidden = true;
+
+        return;
+
+    }
+
+
+    void overlay.offsetWidth;
+
+
+    overlay.classList.add("wheelClosing");
+
+
+    quickPurchaseWheelAnimationTimer = setTimeout(() => {
+
+        overlay.hidden = true;
+
+        clearQuickPurchaseWheelAnimation();
+
+    }, 180);
+
+}
+
+updateHapticCompatibilityNote();
 
 /* ========================================
    QUICK PURCHASE WHEEL SELECTION

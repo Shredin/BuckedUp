@@ -23,7 +23,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buck Up</title>
-    <link rel="stylesheet" href="style.css?v=12">
+    <link rel="stylesheet" href="style.css?v=13">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -584,15 +584,24 @@ aria-controls="globalMenuPanel"
 
             <label class="settingsSwitch">
                 <input
-                    type="checkbox"
-                    id="hapticFeedbackPreference"
-                    aria-label="Haptic Feedback"
-                    checked
-                    disabled>
+    type="checkbox"
+    id="hapticFeedbackPreference"
+    aria-label="Haptic Feedback"
+    onchange="changeHapticFeedback(this.checked)"
+    checked>
                 <span class="settingsSlider"></span>
             </label>
 
         </div>
+
+        <p
+    id="hapticCompatibilityNote"
+    class="hapticCompatibilityNote"
+    hidden
+>
+    Haptic feedback is not supported by
+    your current browser or device.
+</p>
 
     </div>
 
@@ -2772,7 +2781,7 @@ aria-controls="globalMenuPanel"
     </div>
 
     <script src="Sortable.min.js"></script>
-<script src="script.js?v=12"></script>
+<script src="script.js?v=13"></script>
 
 <!-- Quick Purchase Radial Wheel -->
 
@@ -2787,6 +2796,32 @@ aria-controls="globalMenuPanel"
         <div class="quickPurchaseWheelRing"></div>
 
         <div id="quickPurchaseWheelItems"></div>
+
+        <div
+    id="quickPurchaseWheelUndo"
+    aria-disabled="true"
+>
+
+    <svg
+        class="quickPurchaseUndoIcon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+    >
+
+        <path d="M9 5L3 11L9 17" />
+
+        <path d="M3 11H15A5 5 0 0 1 15 21H12" />
+
+    </svg>
+
+    <span>Undo</span>
+
+</div>
 
         <div class="quickPurchaseWheelCenter">
 
@@ -2808,9 +2843,12 @@ aria-controls="globalMenuPanel"
 
         <div id="quickPurchaseWheelPreviewPrice"></div>
 
-        <div class="quickPurchaseWheelPreviewHint">
-            Release to record
-        </div>
+        <div
+    id="quickPurchaseWheelPreviewHint"
+    class="quickPurchaseWheelPreviewHint"
+>
+    Release to record
+</div>
 
     </div>
 

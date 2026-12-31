@@ -7646,3 +7646,747 @@ body.globalMenuOpen {
 
 }
 
+/* ========================================
+   QUICK PURCHASE SUCCESS ANIMATION
+======================================== */
+
+#quickPurchaseButton.quickPurchaseSuccess
+.quickAnimatedIcon {
+
+    animation: quickPurchaseSuccessFlash
+               0.85s ease-out both;
+
+}
+
+
+@keyframes quickPurchaseSuccessFlash {
+
+    0% {
+
+        transform: scale(1) rotate(0deg);
+        filter: none;
+
+    }
+
+    15% {
+
+        transform: scale(1.15) rotate(-12deg);
+
+        filter: hue-rotate(165deg)
+                saturate(1.6)
+                brightness(1.3)
+                drop-shadow(0 0 16px #38bdf8);
+
+    }
+
+    30% {
+
+        transform: scale(1.12) rotate(10deg);
+
+        filter: hue-rotate(165deg)
+                saturate(1.6)
+                brightness(1.3)
+                drop-shadow(0 0 20px #38bdf8);
+
+    }
+
+    45% {
+
+        transform: scale(1.08) rotate(-7deg);
+
+        filter: hue-rotate(165deg)
+                drop-shadow(0 0 12px #38bdf8);
+
+    }
+
+    65% {
+
+        transform: scale(1.04) rotate(4deg);
+
+        filter: hue-rotate(165deg)
+                drop-shadow(0 0 6px #38bdf8);
+
+    }
+
+    100% {
+
+        transform: scale(1) rotate(0deg);
+        filter: none;
+
+    }
+
+}
+
+
+/* Electric Blue Sparks */
+
+#quickPurchaseButton.quickPurchaseSuccess
+.quickSpark {
+
+    background-color: #7dd3fc;
+
+    box-shadow: 0 0 10px #38bdf8;
+
+    animation: quickPurchaseSuccessSpark
+               0.75s ease-out both;
+
+}
+
+
+@keyframes quickPurchaseSuccessSpark {
+
+    0% {
+
+        opacity: 0;
+
+        transform: translate(0, 0)
+                   rotate(45deg)
+                   scale(0.5);
+
+    }
+
+    15% {
+
+        opacity: 1;
+
+        transform: translate(0, 0)
+                   rotate(45deg)
+                   scale(1.5);
+
+    }
+
+    45% {
+
+        opacity: 1;
+
+    }
+
+    100% {
+
+        opacity: 0;
+
+        transform: translate(
+            calc(var(--spark-x) * 2),
+            calc(var(--spark-y) * 2)
+        ) rotate(90deg) scale(0.2);
+
+    }
+
+}
+
+
+/* Purchase Confirmation Text */
+
+#quickPurchaseButton.quickPurchaseConfirmed > span {
+
+    color: var(--theme-financial-blue);
+
+    font-size: 13px;
+
+    overflow-wrap: anywhere;
+
+}
+
+/* ========================================
+   QUICK PURCHASE LABEL TRANSITIONS
+======================================== */
+
+#quickPurchaseButton > span {
+
+    transition:
+
+        opacity 0.15s ease,
+
+        transform 0.15s ease,
+
+        color 0.2s ease;
+
+}
+
+
+#quickPurchaseButton.quickPurchaseLabelTransition > span {
+
+    opacity: 0;
+
+    transform: translateY(4px);
+
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+
+    #quickPurchaseButton > span {
+
+        transition: none;
+
+    }
+
+}
+
+/* ========================================
+   QUICK PURCHASE LABEL STABILITY
+======================================== */
+
+#quickPurchaseButton > span {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 100%;
+
+    height: 36px;
+
+    flex-shrink: 0;
+
+    line-height: 18px;
+
+    text-align: center;
+
+    overflow: hidden;
+
+}
+
+/* ========================================
+   QUICK PURCHASE WHEEL UNDO
+======================================== */
+
+#quickPurchaseWheelUndo {
+
+    position: absolute;
+
+    top: calc(100% + 16px);
+
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    width: 84px;
+
+    height: 60px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 4px;
+
+    background: var(--theme-surface-raised);
+
+    color: var(--theme-financial-red);
+
+    border: 1px solid var(--theme-financial-red);
+
+    border-radius: 16px;
+
+    box-sizing: border-box;
+
+}
+
+
+.quickPurchaseUndoIcon {
+
+    width: 26px;
+
+    height: 26px;
+
+}
+
+
+#quickPurchaseWheelUndo > span {
+
+    font-size: 11px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+}
+
+
+/* Unavailable Undo */
+
+#quickPurchaseWheelUndo[aria-disabled="true"] {
+
+    background: var(--theme-surface);
+
+    color: var(--theme-text-disabled);
+
+    border-color: var(--theme-border);
+
+    opacity: 0.65;
+
+}
+
+/* ========================================
+   QUICK PURCHASE UNDO SELECTION
+======================================== */
+
+#quickPurchaseWheelUndo.undoSelected {
+
+    background: var(--theme-brand);
+
+    color: var(--theme-on-brand);
+
+    border: 2px solid #f87171;
+
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.6);
+
+    transform: translateX(-50%) scale(1.1);
+
+    z-index: 2;
+
+}
+
+
+.quickPurchaseWheelCenter.undoSelection {
+
+    border-color: var(--theme-financial-red);
+
+}
+
+
+.quickPurchaseWheelCenter.undoSelection
+#quickPurchaseWheelPreviewPrice {
+
+    color: var(--theme-financial-red);
+
+}
+
+
+.quickPurchaseWheelCenter.undoSelection
+.quickPurchaseWheelPreviewHint {
+
+    color: var(--theme-financial-red);
+
+}
+
+/* ========================================
+   QUICK PURCHASE UNDO ANIMATION
+======================================== */
+
+#quickPurchaseButton.quickPurchaseUndone
+.quickAnimatedIcon {
+
+    animation: quickPurchaseUndoShiver
+        0.9s ease-out both;
+
+}
+
+
+@keyframes quickPurchaseUndoShiver {
+
+    0% {
+        transform: scale(1) rotate(0);
+        filter: none;
+    }
+
+    15% {
+        transform: scale(0.87) rotate(-18deg);
+        filter: saturate(0.3)
+            drop-shadow(0 0 12px #ef4444);
+    }
+
+    25% {
+        transform: translateX(4px)
+            scale(0.85) rotate(10deg);
+        filter: saturate(0.2)
+            drop-shadow(0 0 10px #ef4444);
+    }
+
+    35% {
+        transform: translateX(-4px)
+            scale(0.85) rotate(-10deg);
+        filter: saturate(0.3);
+    }
+
+    45% {
+        transform: translateX(3px)
+            scale(0.89) rotate(8deg);
+    }
+
+    55% {
+        transform: translateX(-3px)
+            scale(0.91) rotate(-6deg);
+    }
+
+    65% {
+        transform: translateX(2px)
+            scale(0.94) rotate(4deg);
+    }
+
+    80% {
+        transform: scale(1.03) rotate(-2deg);
+        filter: none;
+    }
+
+    100% {
+        transform: scale(1) rotate(0);
+        filter: none;
+    }
+
+}
+
+
+/* Sparks are pulled inward. */
+
+#quickPurchaseButton.quickPurchaseUndone
+.quickSpark {
+
+    background: #f87171;
+
+    box-shadow: 0 0 8px #ef4444;
+
+    animation: quickPurchaseUndoSpark
+        0.75s ease-out both;
+
+}
+
+
+@keyframes quickPurchaseUndoSpark {
+
+    0% {
+        opacity: 0;
+
+        transform: translate(
+            calc(var(--spark-x) * 2),
+            calc(var(--spark-y) * 2)
+        ) rotate(45deg) scale(1.3);
+    }
+
+    15% {
+        opacity: 1;
+    }
+
+    65% {
+        opacity: 1;
+
+        transform: translate(0, 0)
+            rotate(90deg) scale(0.4);
+    }
+
+    100% {
+        opacity: 0;
+
+        transform: translate(0, 0)
+            rotate(90deg) scale(0);
+    }
+
+}
+
+
+/* Undo confirmation label. */
+
+#quickPurchaseButton.quickPurchaseUndoConfirmed
+> span {
+
+    color: var(--theme-financial-red);
+
+    font-size: 13px;
+
+    overflow-wrap: anywhere;
+
+}
+
+.hapticCompatibilityNote {
+
+    font-size: 11px;
+
+    line-height: 1.5;
+
+    color: var(--theme-text-muted);
+
+    margin: 0;
+
+    padding: 0 14px 12px;
+
+}
+
+/* ========================================
+   QUICK PURCHASE WHEEL OPENING ANIMATION
+======================================== */
+
+#quickPurchaseWheelOverlay.wheelOpening {
+
+    animation: quickWheelBackdropIn
+        0.18s ease-out both;
+
+}
+
+
+@keyframes quickWheelBackdropIn {
+
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+
+}
+
+
+/* Expand the circular ring. */
+
+.wheelOpening .quickPurchaseWheelRing {
+
+    animation: quickWheelRingIn
+        0.24s cubic-bezier(0.2, 0.8, 0.2, 1)
+        both;
+
+}
+
+
+@keyframes quickWheelRingIn {
+
+    from {
+        scale: 0.2;
+        opacity: 0;
+    }
+
+    to {
+        scale: 1;
+        opacity: 1;
+    }
+
+}
+
+
+/* Spread the purchase icons outward. */
+
+.wheelOpening .quickPurchaseWheelItem {
+
+    animation: quickWheelItemIn
+        0.24s cubic-bezier(0.15, 0.8, 0.25, 1.1)
+        both;
+
+}
+
+
+@keyframes quickWheelItemIn {
+
+    from {
+
+        translate:
+            var(--wheel-start-x, 0px)
+            var(--wheel-start-y, 0px);
+
+        scale: 0.25;
+
+        opacity: 0;
+
+    }
+
+    to {
+
+        translate: 0 0;
+
+        scale: 1;
+
+        opacity: 1;
+
+    }
+
+}
+
+
+/* Reveal the centre. */
+
+.wheelOpening .quickPurchaseWheelCenter {
+
+    animation: quickWheelCenterIn
+        0.18s ease-out both;
+
+}
+
+
+@keyframes quickWheelCenterIn {
+
+    from {
+        scale: 0.6;
+        opacity: 0;
+    }
+
+    to {
+        scale: 1;
+        opacity: 1;
+    }
+
+}
+
+
+/* Slide Undo into position. */
+
+.wheelOpening #quickPurchaseWheelUndo {
+
+    animation: quickWheelUndoIn
+        0.24s ease-out both;
+
+}
+
+
+@keyframes quickWheelUndoIn {
+
+    from {
+        translate: 0 -30px;
+        scale: 0.85;
+    }
+
+    to {
+        translate: 0 0;
+        scale: 1;
+    }
+
+}
+
+/* ========================================
+   QUICK PURCHASE WHEEL CLOSING ANIMATION
+======================================== */
+
+#quickPurchaseWheelOverlay.wheelClosing {
+
+    animation: quickWheelBackdropOut
+        0.18s ease-in both;
+
+}
+
+
+@keyframes quickWheelBackdropOut {
+
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0;
+    }
+
+}
+
+
+/* Contract the circular ring. */
+
+.wheelClosing .quickPurchaseWheelRing {
+
+    animation: quickWheelRingOut
+        0.18s ease-in both;
+
+}
+
+
+@keyframes quickWheelRingOut {
+
+    from {
+        scale: 1;
+        opacity: 1;
+    }
+
+    to {
+        scale: 0.2;
+        opacity: 0;
+    }
+
+}
+
+
+/* Pull purchase icons towards the centre. */
+
+.wheelClosing .quickPurchaseWheelItem {
+
+    animation: quickWheelItemOut
+        0.18s ease-in both;
+
+}
+
+
+@keyframes quickWheelItemOut {
+
+    from {
+
+        translate: 0 0;
+
+        scale: 1;
+
+        opacity: 1;
+
+    }
+
+    to {
+
+        translate:
+            var(--wheel-start-x, 0px)
+            var(--wheel-start-y, 0px);
+
+        scale: 0.25;
+
+        opacity: 0;
+
+    }
+
+}
+
+
+/* Shrink the centre. */
+
+.wheelClosing .quickPurchaseWheelCenter {
+
+    animation: quickWheelCenterOut
+        0.18s ease-in both;
+
+}
+
+
+@keyframes quickWheelCenterOut {
+
+    from {
+        scale: 1;
+        opacity: 1;
+    }
+
+    to {
+        scale: 0.4;
+        opacity: 0;
+    }
+
+}
+
+
+/* Retract the Undo button. */
+
+.wheelClosing #quickPurchaseWheelUndo {
+
+    animation: quickWheelUndoOut
+        0.18s ease-in both;
+
+}
+
+
+@keyframes quickWheelUndoOut {
+
+    from {
+
+        translate: 0 0;
+
+        scale: 1;
+
+    }
+
+    to {
+
+        translate: 0 -30px;
+
+        scale: 0.85;
+
+        opacity: 0;
+
+    }
+
+}
+
