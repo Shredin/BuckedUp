@@ -61,6 +61,16 @@ let dailyCategories = JSON.parse(
     localStorage.getItem("dailyCategories") || "[]"
 );
 
+/* ========================================
+   QUICK PURCHASE DATA
+======================================== */
+
+const MAX_QUICK_PURCHASES = 8;
+
+const QUICK_PURCHASE_STORAGE_KEY = "quickPurchases";
+
+let quickPurchases = [];
+
 let dailyActivity = JSON.parse(
     localStorage.getItem("dailyActivity") || "{}"
 );
@@ -2227,9 +2237,13 @@ saveDailyCategoryHistory();
 
     selectedDailyCategoryId = null;
 
-    saveDailyCategories();
+saveDailyCategories();
 
-    renderDailyCategories();
+// Remove invalid Quick Purchase shortcuts
+
+saveQuickPurchases(getQuickPurchases());
+
+renderDailyCategories();
 
     showScreen("dailyScreen");
 
@@ -2432,7 +2446,9 @@ function updateAllowanceForm() {
 
     const allowance = parseAllowanceInput(value);
 
-    const details = getAllowanceMonthDetails();
+    const appDate = getAppDate();
+
+    const details = getAllowanceMonthDetails(appDate);
 
 
     // Reset validation and panel visibility
@@ -2471,104 +2487,19 @@ function updateAllowanceForm() {
 
     let currentMonthAllowance = allowance;
 
+    const isFirstAllowance =
+        category.monthlyAllowance === null;
 
-    // =====================================
-    // FIRST-TIME ALLOWANCE
-    // =====================================
-
-    if (category.monthlyAllowance === null) {
-
-        if (details.currentDay > 1) {
-
-            currentMonthPanel.hidden = false;
-
-
-            document.getElementById(
-                "allowanceCurrentMonthTitle"
-            ).textContent =
-                details.currentMonthName + " Allowance";
-
-
-            document.getElementById(
-                "allowanceDaysRemaining"
-            ).textContent =
-                details.daysRemaining +
-                " of " +
-                details.daysInMonth +
-                " days remaining";
-
-
-            const proratedAllowance =
-                calculateProratedAllowance(allowance);
-
-
-            document.getElementById(
-                "proratedAllowanceAmount"
-            ).textContent =
-                formatCurrency(proratedAllowance);
-
-
-            document.getElementById(
-                "fullAllowanceAmount"
-            ).textContent =
-                formatCurrency(allowance);
-
-
-            const choice = document.querySelector(
-                'input[name="initialAllowanceChoice"]:checked'
-            )?.value || "prorated";
-
-
-            if (choice === "prorated") {
-
-                currentMonthAllowance = proratedAllowance;
-
-            }
-
-
-            if (choice === "custom") {
-
-                customWrapper.hidden = false;
-
-                const customAllowance =
-                    parseAllowanceInput(customInput.value);
-
-
-                if (customAllowance === null) {
-
-                    if (customInput.value.trim() !== "") {
-
-                        message.textContent =
-                            "Enter a valid custom allowance.";
-
-                        customInput.classList.add(
-                            "allowanceInputInvalid"
-                        );
-
-                    }
-
-                    return false;
-
-                }
-
-
-                currentMonthAllowance = customAllowance;
-
-            }
-
-        }
-
-    }
+    let applyToCurrentMonth = true;
 
 
     // =====================================
-    // EXISTING ALLOWANCE
+    // EXISTING ALLOWANCE SCHEDULING
     // =====================================
 
-    else {
+    if (!isFirstAllowance) {
 
         schedulePanel.hidden = false;
-
 
         const scheduleChoice = document.querySelector(
             'input[name="allowanceScheduleChoice"]:checked'
@@ -2577,8 +2508,98 @@ function updateAllowanceForm() {
 
         if (scheduleChoice === "nextMonth") {
 
+            applyToCurrentMonth = false;
+
             currentMonthAllowance =
                 getApplicableDailyAllowance(category.id);
+
+        }
+
+    }
+
+
+    // =====================================
+    // CURRENT MONTH ALLOWANCE OPTIONS
+    // =====================================
+
+    if (applyToCurrentMonth && details.currentDay > 1) {
+
+        currentMonthPanel.hidden = false;
+
+
+        document.getElementById(
+            "allowanceCurrentMonthTitle"
+        ).textContent =
+            details.currentMonthName + " Allowance";
+
+
+        document.getElementById(
+            "allowanceDaysRemaining"
+        ).textContent =
+            details.daysRemaining +
+            " of " +
+            details.daysInMonth +
+            " days remaining";
+
+
+        const proratedAllowance =
+            calculateProratedAllowance(
+                allowance,
+                appDate
+            );
+
+
+        document.getElementById(
+            "proratedAllowanceAmount"
+        ).textContent =
+            formatCurrency(proratedAllowance);
+
+
+        document.getElementById(
+            "fullAllowanceAmount"
+        ).textContent =
+            formatCurrency(allowance);
+
+
+        const choice = document.querySelector(
+            'input[name="initialAllowanceChoice"]:checked'
+        )?.value || "prorated";
+
+
+        if (choice === "prorated") {
+
+            currentMonthAllowance = proratedAllowance;
+
+        }
+
+
+        if (choice === "custom") {
+
+            customWrapper.hidden = false;
+
+            const customAllowance =
+                parseAllowanceInput(customInput.value);
+
+
+            if (customAllowance === null) {
+
+                if (customInput.value.trim() !== "") {
+
+                    message.textContent =
+                        "Enter a valid custom allowance.";
+
+                    customInput.classList.add(
+                        "allowanceInputInvalid"
+                    );
+
+                }
+
+                return false;
+
+            }
+
+
+            currentMonthAllowance = customAllowance;
 
         }
 
@@ -3331,6 +3352,10 @@ function deletePurchaseOption(optionId) {
 
     saveDailyCategories();
 
+    // Remove invalid Quick Purchase shortcuts
+
+saveQuickPurchases(getQuickPurchases());
+
 
     // Return to the category screen
 
@@ -3340,67 +3365,203 @@ function deletePurchaseOption(optionId) {
 
 function recordDailyPurchase(optionId) {
 
+    return recordDailyPurchaseForCategory(
+        selectedDailyCategoryId,
+        optionId
+    );
+
+}
+
+
+function recordDailyPurchaseForCategory(
+    categoryId,
+    optionId,
+    expectedPrice = null
+) {
+
     checkDailyDateTransition();
 
-    const category = getSelectedDailyCategory();
+    const category = dailyCategories.find(
+        item => item.id === categoryId
+    );
 
-    if (!category) return;
+    if (!category) return null;
 
 
-    // Require a monthly allowance
+    // Require a monthly allowance.
 
-    if (getApplicableDailyAllowance(category.id) === null) {
+    if (
+        getApplicableDailyAllowance(category.id) === null
+    ) {
 
         alert("Set a monthly allowance first.");
 
-        return;
+        return null;
 
     }
 
 
-    // Find the selected purchase option
+    // Resolve the current purchase option.
 
     const option = category.purchaseOptions.find(
         item => item.id === optionId
     );
 
-    if (!option) return;
+    if (!option) return null;
 
 
-    // Get today's activity
+    // Validate the purchase price.
+
+    if (
+        !Number.isSafeInteger(option.price) ||
+        option.price <= 0
+    ) {
+
+        alert("This purchase has an invalid price.");
+
+        return null;
+
+    }
+
+
+    // Prevent recording a different price
+    // from the one displayed on the wheel.
+
+    if (
+        expectedPrice !== null &&
+        option.price !== expectedPrice
+    ) {
+
+        alert(
+            "The purchase price has changed. Please try again."
+        );
+
+        return null;
+
+    }
+
+
+    // Get today's activity.
 
     const dateKey = getLocalDateKey();
 
-    const activity = getDailyCategoryActivity(
+    const existingActivity = getDailyCategoryActivity(
         category.id,
-        dateKey,
-        true
+        dateKey
     );
 
 
-    // Prevent purchases on locked no-spend days
+    // Respect No Purchase Today declarations.
 
-    if (activity.noSpend) return;
+    if (existingActivity?.noSpend) {
+
+        alert(
+            `${category.name} is marked No Purchase Today. ` +
+            "Undo that declaration before recording a purchase."
+        );
+
+        return null;
+
+    }
 
 
-    // Record the purchase
+    // Back up today's activity in case saving fails.
 
-    activity.purchases.push({
+    const previousDay = dailyActivity[dateKey]
+        ? JSON.parse(
+            JSON.stringify(dailyActivity[dateKey])
+        )
+        : null;
+
+
+    // Create the purchase record.
+
+    const purchase = {
+
         id: crypto.randomUUID(),
+
         optionId: option.id,
+
         name: option.name,
+
         price: option.price,
+
         timestamp: new Date().toISOString()
-    });
+
+    };
 
 
-    // Save and refresh
+    try {
 
-    saveDailyActivity();
+        const activity = getDailyCategoryActivity(
+            category.id,
+            dateKey,
+            true
+        );
 
-    updateDailyCategoryScreen();
+        activity.purchases.push(purchase);
 
-    renderDailyCategories();
+        saveDailyActivity();
+
+    } catch (error) {
+
+        // Restore the original activity.
+
+        if (previousDay === null) {
+
+            delete dailyActivity[dateKey];
+
+        } else {
+
+            dailyActivity[dateKey] = previousDay;
+
+        }
+
+        console.error(
+            "Unable to record daily purchase:",
+            error
+        );
+
+        alert(
+            "Unable to save purchase. Please try again."
+        );
+
+        return null;
+
+    }
+
+
+    // Refresh existing Daily Expense displays.
+
+    try {
+
+        updateDailyCategoryScreen();
+
+        renderDailyCategories();
+
+    } catch (error) {
+
+        console.error(
+            "Purchase saved, but display refresh failed:",
+            error
+        );
+
+    }
+
+
+    // Return the successfully saved purchase.
+
+    return {
+
+        categoryId: category.id,
+
+        categoryName: category.name,
+
+        dateKey,
+
+        ...purchase
+
+    };
 
 }
 
@@ -4155,6 +4316,8 @@ function updatePurchaseOptionScreen() {
         "managedPurchasePrice"
     ).textContent = formatCurrency(option.price);
 
+    updateQuickPurchaseConfig();
+
 }
 
 function closePurchaseOptionScreen() {
@@ -4174,17 +4337,20 @@ function toggleGlobalCalendar() {
 
     if (!activeScreen) return;
 
+
     // Prevent calendar navigation during
-// purchase editing or deletion
+    // purchase editing or deletion
 
-if (
-    activeScreen.id === "otpEditScreen" ||
-    activeScreen.id === "otpDeleteScreen"
-) {
+    if (
+        activeScreen.id === "otpEditScreen" ||
+        activeScreen.id === "otpDeleteScreen" ||
+        activeScreen.id === "dailyPurchaseEditScreen" ||
+        activeScreen.id === "dailyPurchaseDeleteScreen"
+    ) {
 
-    return;
+        return;
 
-}
+    }
 
     if (activeScreen.id === "calendarScreen") {
         closeGlobalCalendar();
@@ -4223,8 +4389,10 @@ function updateGlobalCalendarButton() {
     // Hide calendar button during OTP management
 
     const hideCalendarButton =
-        activeScreen?.id === "otpEditScreen" ||
-        activeScreen?.id === "otpDeleteScreen";
+    activeScreen?.id === "otpEditScreen" ||
+    activeScreen?.id === "otpDeleteScreen" ||
+    activeScreen?.id === "dailyPurchaseEditScreen" ||
+    activeScreen?.id === "dailyPurchaseDeleteScreen";
 
     button.style.display =
         hideCalendarButton ? "none" : "";
@@ -5284,31 +5452,50 @@ addCalendarDetailElement(
         }
 
 
-        // Individual purchases
+       // Individual purchases
 
-        purchases.forEach(purchase => {
+purchases.forEach(purchase => {
 
-            const row = document.createElement("div");
+    const row = document.createElement("div");
 
-            row.className = "calendarDetailsPurchase";
+    row.className = "calendarDetailsPurchase";
 
-            categoryPanel.appendChild(row);
+    row.dataset.purchaseId = purchase.id;
 
-            addCalendarDetailElement(
-                row,
-                "span",
-                "calendarDetailsPurchaseName",
-                purchase.name
-            );
+    categoryPanel.appendChild(row);
 
-            addCalendarDetailElement(
-                row,
-                "span",
-                "calendarDetailsPurchasePrice",
-                formatCurrency(purchase.price)
-            );
 
-        });
+    // Purchase name
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarDetailsPurchaseName",
+        purchase.name
+    );
+
+
+    // Purchase price
+
+    addCalendarDetailElement(
+        row,
+        "span",
+        "calendarDetailsPurchasePrice",
+        formatCurrency(purchase.price)
+    );
+
+
+    // Purchase management button
+
+    row.appendChild(
+        createDailyPurchaseEditButton(
+            dateKey,
+            categoryId,
+            purchase
+        )
+    );
+
+});
 
 
         // Budget milestone or warning
@@ -10638,7 +10825,17 @@ function renderYearlyExpenses() {
    ONE TIME PURCHASES - NAVIGATION
 ======================================== */
 
+let otpSettingsReturnScreen = "homeScreen";
+
 function openOTPSettingsScreen() {
+
+    const activeScreen =
+    document.querySelector(".screen.active");
+
+otpSettingsReturnScreen =
+    activeScreen?.id === "otpPurchaseScreen"
+        ? "otpPurchaseScreen"
+        : "homeScreen";
 
     // Reset allowance preview transition protection
 
@@ -10685,6 +10882,38 @@ updateOTPMenu();
 
 }
 
+function returnToOTPPurchaseScreen() {
+
+    processOTPMonthlyTransition();
+
+    updateOTPMenu();
+
+    updateOTPRemainingAllowance();
+
+    showScreen("otpPurchaseScreen");
+
+    validateOTPPurchaseInput();
+
+}
+
+
+function closeOTPSettingsScreen() {
+
+    if (
+        otpSettingsReturnScreen === "otpPurchaseScreen" &&
+        hasOTPAllowance()
+    ) {
+
+        returnToOTPPurchaseScreen();
+
+    } else {
+
+        showScreen("homeScreen");
+
+    }
+
+}
+
 
 function openOTPPurchaseScreen() {
 
@@ -10693,7 +10922,11 @@ function openOTPPurchaseScreen() {
 updateOTPMenu();
 
 if (!hasOTPAllowance()) {
+
+    openOTPSettingsScreen();
+
     return;
+
 }
 
     const nameInput =
@@ -11287,9 +11520,17 @@ saveOTPAllowanceHistory();
 refreshOTPDisplays();
 
 
-// Reset and refresh the settings screen
+// Return to the purchase recording screen
 
-openOTPSettingsScreen();
+if (isFirstSetup) {
+
+    openOTPPurchaseScreen();
+
+} else {
+
+    returnToOTPPurchaseScreen();
+
+}
 
 }
 
@@ -11303,15 +11544,7 @@ function updateOTPMenu() {
         "recordOTPButton"
     );
 
-    const requiredMessage = document.getElementById(
-        "otpAllowanceRequiredMessage"
-    );
-
-    const allowanceConfigured = hasOTPAllowance();
-
-    recordButton.disabled = !allowanceConfigured;
-
-    requiredMessage.hidden = allowanceConfigured;
+    recordButton.disabled = false;
 
 }
 
@@ -15096,6 +15329,20 @@ function closeGlobalMenu() {
     button.setAttribute("aria-expanded", "false");
 }
 
+function openHomeFromMenu() {
+
+    closeGlobalMenu();
+
+    previousCalendarScreen = null;
+
+    selectedHistoricalDailyPurchase = null;
+
+    showScreen("homeScreen");
+
+    updateGlobalCalendarButton();
+
+}
+
 
 function openCalendarFromMenu() {
 
@@ -15483,6 +15730,3191 @@ function changeSeasonalEffects(enabled) {
     updateSeasonalEffects();
 }
 
+/* ========================================
+   ICON ANIMATION SYSTEM
+======================================== */
+
+function applyIconAnimationPreference() {
+
+    document.documentElement.dataset.iconAnimations =
+        appPreferences.iconAnimations
+            ? "enabled"
+            : "disabled";
+
+}
+
+
+function changeIconAnimations(enabled) {
+
+    const saved = updateAppPreference(
+        "iconAnimations",
+        enabled
+    );
+
+    syncSettingsControls();
+
+    if (!saved) {
+
+        alert("Unable to save your preference.");
+
+        return;
+
+    }
+
+    applyIconAnimationPreference();
+
+}
+
+/* ========================================
+   HISTORICAL DAILY PURCHASE MANAGEMENT
+======================================== */
+
+function createDailyPurchaseEditButton(
+    dateKey,
+    categoryId,
+    purchase
+) {
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+
+    button.className = "otpEditPurchaseButton";
+
+    button.textContent = "✎";
+
+    button.title = "Edit Purchase";
+
+    button.setAttribute(
+        "aria-label",
+        "Edit purchase: " + purchase.name
+    );
+
+
+    button.addEventListener("click", event => {
+
+    event.stopPropagation();
+
+    openDailyPurchaseEditScreen(
+        dateKey,
+        categoryId,
+        purchase.id
+    );
+
+});
+
+
+    return button;
+
+}
+
+let selectedHistoricalDailyPurchase = null;
+
+
+function getHistoricalDailyPurchase(
+    dateKey,
+    categoryId,
+    purchaseId
+) {
+
+    const activity =
+        dailyActivity[dateKey]?.[categoryId];
+
+    if (!activity) return null;
+
+    return activity.purchases.find(
+        purchase => purchase.id === purchaseId
+    ) || null;
+
+}
+
+
+function openDailyPurchaseEditScreen(
+    dateKey,
+    categoryId,
+    purchaseId
+) {
+
+    const purchase = getHistoricalDailyPurchase(
+        dateKey,
+        categoryId,
+        purchaseId
+    );
+
+    if (!purchase) return;
+
+
+    const activity =
+        dailyActivity[dateKey][categoryId];
+
+
+    selectedHistoricalDailyPurchase = {
+
+        dateKey: dateKey,
+
+        categoryId: categoryId,
+
+        purchaseId: purchaseId
+
+    };
+
+
+    // Populate purchase information
+
+    document.getElementById(
+        "dailyEditPurchaseDate"
+    ).textContent = formatOTPPurchaseDate(dateKey);
+
+
+    document.getElementById(
+        "dailyEditCategoryName"
+    ).textContent = activity.categoryName;
+
+
+    document.getElementById(
+        "dailyEditNameInput"
+    ).value = purchase.name;
+
+
+    document.getElementById(
+        "dailyEditCostInput"
+    ).value = (purchase.price / 100).toFixed(2);
+
+
+    // Reset validation
+
+    document.getElementById(
+        "dailyEditValidationMessage"
+    ).textContent = "";
+
+
+    // Editing and deletion will be enabled later
+
+    document.getElementById(
+        "saveDailyEditButton"
+    ).disabled = true;
+
+
+    document.getElementById(
+        "deleteDailyHistoricalPurchaseButton"
+    ).disabled = false;
+
+
+    showScreen("dailyPurchaseEditScreen");
+    validateDailyPurchaseEditInput();
+
+}
+
+
+function closeDailyPurchaseEditScreen() {
+
+    selectedHistoricalDailyPurchase = null;
+
+    showScreen("calendarScreen");
+
+}
+
+function getSelectedHistoricalDailyPurchase() {
+
+    if (!selectedHistoricalDailyPurchase) {
+        return null;
+    }
+
+    const {
+        dateKey,
+        categoryId,
+        purchaseId
+    } = selectedHistoricalDailyPurchase;
+
+    return getHistoricalDailyPurchase(
+        dateKey,
+        categoryId,
+        purchaseId
+    );
+
+}
+
+function validateDailyPurchaseEditInput() {
+
+    const purchase =
+        getSelectedHistoricalDailyPurchase();
+
+    const nameInput = document.getElementById(
+        "dailyEditNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "dailyEditCostInput"
+    );
+
+    const validationMessage = document.getElementById(
+        "dailyEditValidationMessage"
+    );
+
+    const successMessage = document.getElementById(
+        "dailyEditSuccessMessage"
+    );
+
+    const saveButton = document.getElementById(
+        "saveDailyEditButton"
+    );
+
+
+    // Reset validation state
+
+    nameInput.classList.remove("dailyEditInputInvalid");
+
+    costInput.classList.remove("dailyEditInputInvalid");
+
+    validationMessage.textContent = "";
+
+    successMessage.textContent = "";
+
+    successMessage.hidden = true;
+
+    saveButton.disabled = true;
+
+
+    // Ensure the purchase still exists
+
+    if (!purchase) {
+
+        validationMessage.textContent =
+            "This purchase could not be found.";
+
+        return false;
+
+    }
+
+
+    // Retrieve input values
+
+    const name = nameInput.value.trim();
+
+    const cost = parseAllowanceInput(
+        costInput.value.trim()
+    );
+
+    const errors = [];
+
+
+    // Validate purchase name
+
+    if (name.length === 0 || name.length > 100) {
+
+        nameInput.classList.add(
+            "dailyEditInputInvalid"
+        );
+
+        errors.push(
+            "Enter a purchase name between "
+            + "1 and 100 characters."
+        );
+
+    }
+
+
+    // Validate purchase cost
+
+    if (
+        cost === null ||
+        !Number.isSafeInteger(cost) ||
+        cost <= 0
+    ) {
+
+        costInput.classList.add(
+            "dailyEditInputInvalid"
+        );
+
+        errors.push(
+            "Please enter a valid cost "
+            + "greater than $0.00."
+        );
+
+    }
+
+
+    // Display validation errors
+
+    if (errors.length > 0) {
+
+        validationMessage.textContent =
+            errors.join(" ");
+
+        return false;
+
+    }
+
+
+    // Check whether anything has changed
+
+    const hasChanges =
+        name !== purchase.name ||
+        cost !== purchase.price;
+
+    if (!hasChanges) {
+
+        return false;
+
+    }
+
+
+    // Valid changes detected
+
+    saveButton.disabled = false;
+
+    return true;
+
+}
+
+function saveDailyPurchaseChanges() {
+
+    // Validate again before saving
+
+    if (!validateDailyPurchaseEditInput()) {
+        return;
+    }
+
+    const purchase =
+        getSelectedHistoricalDailyPurchase();
+
+    if (!purchase) return;
+
+
+    const nameInput = document.getElementById(
+        "dailyEditNameInput"
+    );
+
+    const costInput = document.getElementById(
+        "dailyEditCostInput"
+    );
+
+    const validationMessage = document.getElementById(
+        "dailyEditValidationMessage"
+    );
+
+    const successMessage = document.getElementById(
+        "dailyEditSuccessMessage"
+    );
+
+
+    // Retrieve validated changes
+
+    const newName = nameInput.value.trim();
+
+    const newPrice = parseAllowanceInput(
+        costInput.value.trim()
+    );
+
+
+    // Preserve original values
+
+    const originalName = purchase.name;
+
+    const originalPrice = purchase.price;
+
+
+    // Update the individual purchase
+
+    purchase.name = newName;
+
+    purchase.price = newPrice;
+
+
+    // Save changes
+
+    try {
+
+        saveDailyActivity();
+
+    } catch (error) {
+
+        // Restore original values if saving fails
+
+        purchase.name = originalName;
+
+        purchase.price = originalPrice;
+
+        validateDailyPurchaseEditInput();
+
+        validationMessage.textContent =
+            "Unable to save purchase changes. "
+            + "Please try again.";
+
+        console.error(
+            "Daily purchase update failed:",
+            error
+        );
+
+        return;
+
+    }
+
+
+    // Normalize displayed input values
+
+    nameInput.value = purchase.name;
+
+    costInput.value =
+        (purchase.price / 100).toFixed(2);
+
+
+    // Reset validation
+
+    validateDailyPurchaseEditInput();
+
+
+    // Refresh financial displays
+
+    renderDailyCategories();
+
+    updateDailyCategoryScreen();
+
+    renderCalendar();
+
+    renderCalendarDayDetails(
+        selectedCalendarDate
+    );
+
+
+    // Display success confirmation
+
+    successMessage.textContent =
+        "Purchase updated successfully!";
+
+    successMessage.hidden = false;
+
+}
+
+function openDailyPurchaseDeleteScreen() {
+
+    const purchase =
+        getSelectedHistoricalDailyPurchase();
+
+    if (!purchase) return;
+
+    const {
+        dateKey,
+        categoryId
+    } = selectedHistoricalDailyPurchase;
+
+    const activity =
+        dailyActivity[dateKey][categoryId];
+
+
+    // Populate confirmation details
+
+    document.getElementById(
+        "dailyDeletePurchaseCategory"
+    ).textContent = activity.categoryName;
+
+    document.getElementById(
+        "dailyDeletePurchaseName"
+    ).textContent = purchase.name;
+
+    document.getElementById(
+        "dailyDeletePurchaseCost"
+    ).textContent = formatCurrency(purchase.price);
+
+    document.getElementById(
+        "dailyDeletePurchaseDate"
+    ).textContent = formatOTPPurchaseDate(dateKey);
+
+
+    // Reset confirmation state
+
+    document.getElementById(
+        "dailyDeleteValidationMessage"
+    ).textContent = "";
+
+    document.getElementById(
+        "confirmDailyPurchaseDeleteButton"
+    ).disabled = false;
+
+
+    showScreen("dailyPurchaseDeleteScreen");
+
+}
+
+function cancelDailyPurchaseDelete() {
+
+    showScreen("dailyPurchaseEditScreen");
+
+}
+
+function deleteSelectedHistoricalDailyPurchase() {
+
+    if (!selectedHistoricalDailyPurchase) {
+        return;
+    }
+
+    const {
+        dateKey,
+        categoryId,
+        purchaseId
+    } = selectedHistoricalDailyPurchase;
+
+    const dayActivity = dailyActivity[dateKey];
+
+    const activity = dayActivity?.[categoryId];
+
+    const confirmButton = document.getElementById(
+        "confirmDailyPurchaseDeleteButton"
+    );
+
+    const validationMessage = document.getElementById(
+        "dailyDeleteValidationMessage"
+    );
+
+    if (confirmButton.disabled) return;
+
+    validationMessage.textContent = "";
+
+
+    // Locate the exact purchase
+
+    const purchaseIndex =
+        activity?.purchases.findIndex(
+            purchase => purchase.id === purchaseId
+        ) ?? -1;
+
+    if (purchaseIndex === -1) {
+
+        validationMessage.textContent =
+            "This purchase could not be found.";
+
+        return;
+
+    }
+
+
+    // Prevent duplicate submissions
+
+    confirmButton.disabled = true;
+
+
+    // Preserve original activity for rollback
+
+    const originalDayActivity =
+        JSON.parse(JSON.stringify(dayActivity));
+
+
+    // Remove the individual purchase
+
+    activity.purchases.splice(purchaseIndex, 1);
+
+
+    // Remove empty category activity
+
+    if (
+        activity.purchases.length === 0 &&
+        !activity.noSpend
+    ) {
+
+        delete dayActivity[categoryId];
+
+    }
+
+
+    // Remove empty day activity
+
+    if (Object.keys(dayActivity).length === 0) {
+
+        delete dailyActivity[dateKey];
+
+    }
+
+
+    // Save updated activity
+
+    try {
+
+        const saved = saveDailyActivity();
+
+        if (saved === false) {
+            throw new Error("Unable to save daily activity.");
+        }
+
+    } catch (error) {
+
+        // Restore original activity
+
+        dailyActivity[dateKey] = originalDayActivity;
+
+        confirmButton.disabled = false;
+
+        validationMessage.textContent =
+            "Unable to delete this purchase. "
+            + "Please try again.";
+
+        console.error(
+            "Daily purchase deletion failed:",
+            error
+        );
+
+        return;
+
+    }
+
+
+    // Clear purchase selection
+
+    selectedHistoricalDailyPurchase = null;
+
+
+    // Refresh financial displays
+
+    renderDailyCategories();
+
+    updateDailyCategoryScreen();
+
+    renderCalendar();
+
+
+    // Return to the original calendar day
+
+    selectedCalendarDate = dateKey;
+
+    showScreen("calendarScreen");
+
+    renderCalendarDayDetails(dateKey);
+
+}
+
+/* ========================================
+   QUICK PURCHASE MANAGEMENT
+======================================== */
+
+function resolveQuickPurchase(shortcut) {
+
+    if (!shortcut || typeof shortcut !== "object") {
+        return null;
+    }
+
+    const category = dailyCategories.find(
+        item => item.id === shortcut.categoryId
+    );
+
+    if (!category) return null;
+
+    const option = category.purchaseOptions.find(
+        item => item.id === shortcut.optionId
+    );
+
+    if (!option) return null;
+
+    return {
+        category,
+        option
+    };
+
+}
+
+
+/* Validate stored shortcuts */
+
+function validateQuickPurchases(shortcuts) {
+
+    if (!Array.isArray(shortcuts)) return [];
+
+    const validShortcuts = [];
+    const usedIcons = new Set();
+    const usedPositions = new Set();
+
+    for (const shortcut of shortcuts) {
+
+        if (validShortcuts.length >= MAX_QUICK_PURCHASES) break;
+
+        if (!resolveQuickPurchase(shortcut)) continue;
+
+        if (
+            typeof shortcut.iconId !== "string" ||
+            !shortcut.iconId.trim()
+        ) continue;
+
+        const iconId = shortcut.iconId.trim();
+
+        const duplicateOption = validShortcuts.some(item =>
+            item.categoryId === shortcut.categoryId &&
+            item.optionId === shortcut.optionId
+        );
+
+        if (duplicateOption || usedIcons.has(iconId)) continue;
+
+        let position = shortcut.position;
+
+        if (
+            !Number.isInteger(position) ||
+            position < 1 ||
+            position > MAX_QUICK_PURCHASES ||
+            usedPositions.has(position)
+        ) {
+
+            position = null;
+
+        }
+
+        if (position !== null) {
+
+            usedPositions.add(position);
+
+        }
+
+        validShortcuts.push({
+
+            categoryId: shortcut.categoryId,
+            optionId: shortcut.optionId,
+            iconId,
+            position
+
+        });
+
+        usedIcons.add(iconId);
+
+    }
+
+    // Assign available positions to shortcuts without one.
+
+    for (const shortcut of validShortcuts) {
+
+        if (shortcut.position !== null) continue;
+
+        for (
+            let position = 1;
+            position <= MAX_QUICK_PURCHASES;
+            position++
+        ) {
+
+            if (!usedPositions.has(position)) {
+
+                shortcut.position = position;
+
+                usedPositions.add(position);
+
+                break;
+
+            }
+
+        }
+
+    }
+
+    return validShortcuts.sort(
+        (a, b) => a.position - b.position
+    );
+
+}
+
+
+/* Load shortcuts */
+
+function loadQuickPurchases() {
+
+    try {
+
+        const stored = JSON.parse(
+            localStorage.getItem(
+                QUICK_PURCHASE_STORAGE_KEY
+            ) || "[]"
+        );
+
+        quickPurchases =
+            validateQuickPurchases(stored);
+
+    } catch (error) {
+
+        console.error(
+            "Unable to load Quick Purchases:",
+            error
+        );
+
+        quickPurchases = [];
+
+    }
+
+}
+
+
+/* Save shortcuts */
+
+function saveQuickPurchases(shortcuts = quickPurchases) {
+
+    const validated =
+        validateQuickPurchases(shortcuts);
+
+    try {
+
+        localStorage.setItem(
+            QUICK_PURCHASE_STORAGE_KEY,
+            JSON.stringify(validated)
+        );
+
+        quickPurchases = validated;
+
+        return true;
+
+    } catch (error) {
+
+        console.error(
+            "Unable to save Quick Purchases:",
+            error
+        );
+
+        return false;
+
+    }
+
+}
+
+
+/* Retrieve valid shortcuts */
+
+function getQuickPurchases() {
+
+    return validateQuickPurchases(quickPurchases);
+
+}
+
+
+/* Find an existing shortcut */
+
+function getQuickPurchase(categoryId, optionId) {
+
+    return getQuickPurchases().find(
+
+        shortcut =>
+            shortcut.categoryId === categoryId &&
+            shortcut.optionId === optionId
+
+    ) || null;
+
+}
+
+
+/* Check icon availability */
+
+function isQuickPurchaseIconAvailable(
+    iconId,
+    categoryId = null,
+    optionId = null
+) {
+
+    if (
+        typeof iconId !== "string" ||
+        !iconId.trim()
+    ) {
+        return false;
+    }
+
+    return !getQuickPurchases().some(shortcut =>
+
+        shortcut.iconId === iconId.trim() &&
+
+        !(
+            shortcut.categoryId === categoryId &&
+            shortcut.optionId === optionId
+        )
+
+    );
+
+}
+
+
+/* Add or update a shortcut */
+
+function setQuickPurchase(categoryId, optionId, iconId) {
+
+    if (
+        typeof iconId !== "string" ||
+        !iconId.trim()
+    ) return false;
+
+    iconId = iconId.trim();
+
+    const shortcut = {
+
+        categoryId,
+        optionId,
+        iconId
+
+    };
+
+    if (!resolveQuickPurchase(shortcut)) return false;
+
+    if (
+        !isQuickPurchaseIconAvailable(
+            iconId,
+            categoryId,
+            optionId
+        )
+    ) return false;
+
+    const updatedShortcuts = getQuickPurchases();
+
+    const existingIndex = updatedShortcuts.findIndex(item =>
+
+        item.categoryId === categoryId &&
+        item.optionId === optionId
+
+    );
+
+    if (existingIndex !== -1) {
+
+        shortcut.position =
+            updatedShortcuts[existingIndex].position;
+
+        updatedShortcuts[existingIndex] = shortcut;
+
+    } else {
+
+        if (
+            updatedShortcuts.length >= MAX_QUICK_PURCHASES
+        ) return false;
+
+        const usedPositions = new Set(
+
+            updatedShortcuts.map(item => item.position)
+
+        );
+
+        for (
+            let position = 1;
+            position <= MAX_QUICK_PURCHASES;
+            position++
+        ) {
+
+            if (!usedPositions.has(position)) {
+
+                shortcut.position = position;
+
+                break;
+
+            }
+
+        }
+
+        updatedShortcuts.push(shortcut);
+
+    }
+
+    return saveQuickPurchases(updatedShortcuts);
+
+}
+
+
+/* Remove a shortcut */
+
+function removeQuickPurchase(categoryId, optionId) {
+
+    const updatedShortcuts =
+        getQuickPurchases().filter(
+
+            shortcut => !(
+                shortcut.categoryId === categoryId &&
+                shortcut.optionId === optionId
+            )
+
+        );
+
+    return saveQuickPurchases(updatedShortcuts);
+
+}
+
+
+/* Retrieve current purchase information */
+
+function getQuickPurchaseDetails() {
+
+    return getQuickPurchases().map(shortcut => {
+
+        const resolved = resolveQuickPurchase(shortcut);
+
+        return {
+
+            categoryId: shortcut.categoryId,
+            optionId: shortcut.optionId,
+            iconId: shortcut.iconId,
+            position: shortcut.position,
+
+            categoryName: resolved.category.name,
+            name: resolved.option.name,
+            price: resolved.option.price
+
+        };
+
+    });
+
+}
+
+/* ========================================
+   TEMPORARY QUICK PURCHASE ICON LIBRARY
+======================================== */
+
+const QUICK_PURCHASE_ICONS = [
+
+    { id: "coffee-01", symbol: "☕", name: "Coffee" },
+
+    { id: "iced-coffee-01", symbol: "🧋", name: "Iced Coffee" },
+
+    { id: "soft-drink-01", symbol: "🥤", name: "Soft Drink" },
+
+    { id: "tea-01", symbol: "🍵", name: "Tea" },
+
+    { id: "donut-01", symbol: "🍩", name: "Donut" },
+
+    { id: "sandwich-01", symbol: "🥪", name: "Sandwich" },
+
+    { id: "burger-01", symbol: "🍔", name: "Burger" },
+
+    { id: "pizza-01", symbol: "🍕", name: "Pizza" },
+
+    { id: "chocolate-01", symbol: "🍫", name: "Chocolate" },
+
+    { id: "gas-01", symbol: "⛽", name: "Gas" },
+
+    { id: "groceries-01", symbol: "🛒", name: "Groceries" },
+
+    { id: "water-01", symbol: "💧", name: "Water" },
+
+    { id: "snack-01", symbol: "🍿", name: "Snack" },
+
+    { id: "parking-01", symbol: "🅿️", name: "Parking" },
+
+    { id: "shopping-01", symbol: "🛍️", name: "Shopping" },
+
+    { id: "general-01", symbol: "💵", name: "General" }
+
+];
+
+/* ========================================
+   QUICK PURCHASE CONFIGURATION UI
+======================================== */
+
+function updateQuickPurchaseConfig() {
+
+    const category = getSelectedDailyCategory();
+
+    const option = getSelectedPurchaseOption();
+
+    if (!category || !option) return;
+
+
+    const shortcuts = getQuickPurchases();
+
+    const shortcut = getQuickPurchase(
+        category.id,
+        option.id
+    );
+
+    const count = shortcuts.length;
+
+    const configureButton = document.getElementById(
+        "configureQuickPurchaseButton"
+    );
+
+    const removeButton = document.getElementById(
+        "removeQuickPurchaseButton"
+    );
+
+    const status = document.getElementById(
+        "quickPurchaseConfigStatus"
+    );
+
+
+    document.getElementById(
+        "quickPurchaseConfigCount"
+    ).textContent = `${count}/${MAX_QUICK_PURCHASES} shortcuts used`;
+
+
+    document.getElementById(
+        "quickPurchaseIconPicker"
+    ).hidden = true;
+
+
+    document.getElementById(
+        "quickPurchaseConfigMessage"
+    ).textContent = "";
+
+
+    status.classList.toggle(
+        "quickPurchaseEnabled",
+        Boolean(shortcut)
+    );
+
+
+    if (shortcut) {
+
+        const icon = QUICK_PURCHASE_ICONS.find(
+            item => item.id === shortcut.iconId
+        );
+
+        status.textContent =
+            `${icon?.symbol || "⚡"} Quick Purchase enabled`;
+
+        configureButton.textContent = "Change Icon";
+
+        configureButton.disabled = false;
+
+        removeButton.hidden = false;
+
+    } else {
+
+        status.textContent =
+            "Not configured as a Quick Purchase.";
+
+        configureButton.textContent =
+            count >= MAX_QUICK_PURCHASES
+                ? "Shortcut Limit Reached"
+                : "Add to Quick Purchases";
+
+        configureButton.disabled =
+            count >= MAX_QUICK_PURCHASES;
+
+        removeButton.hidden = true;
+
+    }
+
+}
+
+
+function toggleQuickPurchaseIconPicker() {
+
+    const picker = document.getElementById(
+        "quickPurchaseIconPicker"
+    );
+
+    if (!picker.hidden) {
+
+        picker.hidden = true;
+
+        return;
+
+    }
+
+    renderQuickPurchaseIconPicker();
+
+    picker.hidden = false;
+
+}
+
+
+function renderQuickPurchaseIconPicker() {
+
+    const category = getSelectedDailyCategory();
+
+    const option = getSelectedPurchaseOption();
+
+    if (!category || !option) return;
+
+
+    const grid = document.getElementById(
+        "quickPurchaseIconGrid"
+    );
+
+    grid.replaceChildren();
+
+
+    const shortcuts = getQuickPurchaseDetails();
+
+    const currentShortcut = getQuickPurchase(
+        category.id,
+        option.id
+    );
+
+
+    QUICK_PURCHASE_ICONS.forEach(icon => {
+
+        const available =
+            isQuickPurchaseIconAvailable(
+                icon.id,
+                category.id,
+                option.id
+            );
+
+        const owner = shortcuts.find(
+            shortcut => shortcut.iconId === icon.id
+        );
+
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "quickPurchaseIconChoice";
+
+        button.disabled = !available;
+
+
+        if (currentShortcut?.iconId === icon.id) {
+
+            button.classList.add("selectedIcon");
+
+        }
+
+
+        const symbol = document.createElement("span");
+
+        symbol.textContent = icon.symbol;
+
+
+        const label = document.createElement("small");
+
+        label.textContent = !available && owner
+            ? owner.name
+            : icon.name;
+
+
+        button.append(symbol, label);
+
+
+        button.setAttribute(
+            "aria-label",
+            !available && owner
+                ? `${icon.name}, used by ${owner.name}`
+                : `Select ${icon.name}`
+        );
+
+
+        button.addEventListener("click", () => {
+
+            assignSelectedQuickPurchaseIcon(icon.id);
+
+        });
+
+
+        grid.appendChild(button);
+
+    });
+
+}
+
+
+function assignSelectedQuickPurchaseIcon(iconId) {
+
+    const category = getSelectedDailyCategory();
+
+    const option = getSelectedPurchaseOption();
+
+    if (!category || !option) return;
+
+
+    if (!QUICK_PURCHASE_ICONS.some(
+        icon => icon.id === iconId
+    )) {
+
+        return;
+
+    }
+
+
+    const saved = setQuickPurchase(
+        category.id,
+        option.id,
+        iconId
+    );
+
+
+    if (!saved) {
+
+        document.getElementById(
+            "quickPurchaseConfigMessage"
+        ).textContent =
+            "Unable to save shortcut. Please try another icon.";
+
+        return;
+
+    }
+
+
+    updateQuickPurchaseConfig();
+
+}
+
+
+function removeSelectedQuickPurchase() {
+
+    const category = getSelectedDailyCategory();
+
+    const option = getSelectedPurchaseOption();
+
+    if (!category || !option) return;
+
+
+    const removed = removeQuickPurchase(
+        category.id,
+        option.id
+    );
+
+
+    if (!removed) {
+
+        document.getElementById(
+            "quickPurchaseConfigMessage"
+        ).textContent =
+            "Unable to remove shortcut. Please try again.";
+
+        return;
+
+    }
+
+
+    updateQuickPurchaseConfig();
+
+}
+
+/* ========================================
+   QUICK PURCHASE MANAGEMENT SCREEN
+======================================== */
+
+let quickPurchaseReturnScreen = "homeScreen";
+
+
+function openQuickPurchaseManagementScreen() {
+
+    const activeScreen =
+        document.querySelector(".screen.active");
+
+    if (
+        activeScreen &&
+        activeScreen.id !== "quickPurchaseManagementScreen"
+    ) {
+
+        quickPurchaseReturnScreen = activeScreen.id;
+
+    }
+
+    closeGlobalMenu();
+
+    renderQuickPurchaseManagement();
+
+    showScreen("quickPurchaseManagementScreen");
+
+}
+
+
+function closeQuickPurchaseManagementScreen() {
+
+    const returnScreen = document.getElementById(
+        quickPurchaseReturnScreen
+    );
+
+    showScreen(
+        returnScreen
+            ? quickPurchaseReturnScreen
+            : "homeScreen"
+    );
+
+}
+
+
+function renderQuickPurchaseManagement() {
+
+    const shortcuts = getQuickPurchaseDetails();
+
+    const list = document.getElementById(
+        "quickPurchaseManagementList"
+    );
+
+    const count = document.getElementById(
+        "quickPurchaseManagementCount"
+    );
+
+    const emptyMessage = document.getElementById(
+        "quickPurchaseEmptyMessage"
+    );
+
+
+    list.replaceChildren();
+
+
+    count.textContent =
+        `${shortcuts.length}/${MAX_QUICK_PURCHASES} shortcuts configured`;
+
+
+    count.classList.toggle(
+
+        "limitReached",
+
+        shortcuts.length >= MAX_QUICK_PURCHASES
+
+    );
+
+
+    emptyMessage.hidden = shortcuts.length !== 0;
+
+    const limitReached =
+    shortcuts.length >= MAX_QUICK_PURCHASES;
+
+document.getElementById(
+    "addQuickPurchaseButton"
+).disabled = limitReached;
+
+document.getElementById(
+    "quickPurchaseAddLimitMessage"
+).textContent = limitReached
+
+    ? "Maximum of eight Quick Purchases reached."
+
+    : "";
+
+
+    shortcuts.forEach(shortcut => {
+
+        const icon = QUICK_PURCHASE_ICONS.find(
+            item => item.id === shortcut.iconId
+        );
+
+
+        const row = document.createElement("div");
+
+        row.className =
+    "quickPurchaseManagementRow reorderableExpenseRow";
+
+        row.dataset.categoryId = shortcut.categoryId;
+
+        row.dataset.optionId = shortcut.optionId;
+
+        const positionElement = document.createElement("div");
+
+positionElement.className = "quickPurchasePosition";
+
+positionElement.textContent = shortcut.position;
+
+positionElement.title = `Wheel position ${shortcut.position}`;
+
+positionElement.setAttribute(
+    "aria-label",
+    `Wheel position ${shortcut.position}`
+);
+
+
+        const iconElement = document.createElement("div");
+
+        iconElement.className = "quickPurchaseManagementIcon";
+
+        iconElement.textContent = icon?.symbol || "⚡";
+
+
+        const info = document.createElement("div");
+
+        info.className = "quickPurchaseManagementInfo";
+
+
+        const name = document.createElement("div");
+
+        name.className = "quickPurchaseManagementName";
+
+        name.textContent = shortcut.name;
+
+
+        const category = document.createElement("div");
+
+        category.className = "quickPurchaseManagementCategory";
+
+        category.textContent = shortcut.categoryName;
+
+
+        const price = document.createElement("div");
+
+        price.className = "quickPurchaseManagementPrice";
+
+        price.textContent = formatCurrency(shortcut.price);
+
+
+        info.append(name, category, price);
+
+
+// Shortcut settings button
+
+const settingsButton = document.createElement("button");
+
+settingsButton.type = "button";
+
+settingsButton.className =
+    "quickPurchaseManagementSettings";
+
+settingsButton.textContent = "⚙";
+
+settingsButton.setAttribute(
+    "aria-label",
+    `Manage ${shortcut.name} shortcut`
+);
+
+settingsButton.addEventListener("click", () => {
+
+    openQuickPurchaseEditScreen(
+        shortcut.categoryId,
+        shortcut.optionId
+    );
+
+});
+
+
+// Quick Purchase drag handle
+
+const dragHandle = createExpenseDragHandle();
+
+dragHandle.setAttribute(
+    "aria-label",
+    `Drag to reorder ${shortcut.name} shortcut`
+);
+
+dragHandle.disabled = shortcuts.length < 2;
+
+
+row.append(
+    positionElement,
+    iconElement,
+    info,
+    settingsButton,
+    dragHandle
+);
+
+    list.appendChild(row);
+
+    });
+
+
+    initializeExpenseReordering(
+
+        list,
+
+        reorderQuickPurchases
+
+    );
+
+}
+
+/* ========================================
+   QUICK PURCHASE SHORTCUT SETTINGS
+======================================== */
+
+let selectedManagedQuickPurchase = null;
+
+
+function openQuickPurchaseEditScreen(categoryId, optionId) {
+
+    const shortcut = getQuickPurchase(
+        categoryId,
+        optionId
+    );
+
+    if (!shortcut) return;
+
+
+    selectedManagedQuickPurchase = {
+
+        categoryId,
+
+        optionId
+
+    };
+
+
+    updateQuickPurchaseEditScreen();
+
+    showScreen("quickPurchaseEditScreen");
+
+}
+
+
+function getSelectedManagedQuickPurchase() {
+
+    if (!selectedManagedQuickPurchase) {
+        return null;
+    }
+
+    return getQuickPurchase(
+
+        selectedManagedQuickPurchase.categoryId,
+
+        selectedManagedQuickPurchase.optionId
+
+    );
+
+}
+
+
+function updateQuickPurchaseEditScreen() {
+
+    const shortcut =
+        getSelectedManagedQuickPurchase();
+
+    if (!shortcut) {
+
+        closeQuickPurchaseEditScreen();
+
+        return;
+
+    }
+
+
+    const resolved =
+        resolveQuickPurchase(shortcut);
+
+    const icon = QUICK_PURCHASE_ICONS.find(
+        item => item.id === shortcut.iconId
+    );
+
+
+    document.getElementById(
+        "quickPurchaseEditName"
+    ).textContent = resolved.option.name;
+
+
+    document.getElementById(
+        "quickPurchaseEditCategory"
+    ).textContent = resolved.category.name;
+
+
+    document.getElementById(
+        "quickPurchaseEditIcon"
+    ).textContent = icon?.symbol || "⚡";
+
+
+    document.getElementById(
+        "quickPurchaseEditPrice"
+    ).textContent = formatCurrency(
+        resolved.option.price
+    );
+
+
+    document.getElementById(
+        "quickPurchaseEditIconPicker"
+    ).hidden = true;
+
+
+    document.getElementById(
+        "quickPurchaseEditMessage"
+    ).textContent = "";
+
+}
+
+
+function closeQuickPurchaseEditScreen() {
+
+    selectedManagedQuickPurchase = null;
+
+    renderQuickPurchaseManagement();
+
+    showScreen("quickPurchaseManagementScreen");
+
+}
+
+
+function toggleQuickPurchaseEditIconPicker() {
+
+    const picker = document.getElementById(
+        "quickPurchaseEditIconPicker"
+    );
+
+    if (!picker.hidden) {
+
+        picker.hidden = true;
+
+        return;
+
+    }
+
+    if (!getSelectedManagedQuickPurchase()) {
+        return;
+    }
+
+    renderQuickPurchaseEditIconPicker();
+
+    picker.hidden = false;
+
+}
+
+
+function renderQuickPurchaseEditIconPicker() {
+
+    const shortcut =
+        getSelectedManagedQuickPurchase();
+
+    if (!shortcut) return;
+
+
+    const grid = document.getElementById(
+        "quickPurchaseEditIconGrid"
+    );
+
+    grid.replaceChildren();
+
+
+    const shortcuts = getQuickPurchaseDetails();
+
+
+    QUICK_PURCHASE_ICONS.forEach(icon => {
+
+        const available =
+            isQuickPurchaseIconAvailable(
+
+                icon.id,
+
+                shortcut.categoryId,
+
+                shortcut.optionId
+
+            );
+
+
+        const owner = shortcuts.find(
+            item => item.iconId === icon.id
+        );
+
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "quickPurchaseIconChoice";
+
+        button.disabled = !available;
+
+
+        if (shortcut.iconId === icon.id) {
+
+            button.classList.add("selectedIcon");
+
+        }
+
+
+        const symbol = document.createElement("span");
+
+        symbol.textContent = icon.symbol;
+
+
+        const label = document.createElement("small");
+
+        label.textContent = !available && owner
+            ? owner.name
+            : icon.name;
+
+
+        button.append(symbol, label);
+
+
+        button.setAttribute(
+
+            "aria-label",
+
+            !available && owner
+                ? `${icon.name}, used by ${owner.name}`
+                : `Select ${icon.name}`
+
+        );
+
+
+        button.addEventListener("click", () => {
+
+            changeManagedQuickPurchaseIcon(icon.id);
+
+        });
+
+
+        grid.appendChild(button);
+
+    });
+
+}
+
+
+function changeManagedQuickPurchaseIcon(iconId) {
+
+    const shortcut =
+        getSelectedManagedQuickPurchase();
+
+    if (!shortcut) return;
+
+
+    if (!QUICK_PURCHASE_ICONS.some(
+        icon => icon.id === iconId
+    )) {
+
+        return;
+
+    }
+
+
+    const saved = setQuickPurchase(
+
+        shortcut.categoryId,
+
+        shortcut.optionId,
+
+        iconId
+
+    );
+
+
+    if (!saved) {
+
+        document.getElementById(
+            "quickPurchaseEditMessage"
+        ).textContent =
+            "Unable to change icon. Please try again.";
+
+        return;
+
+    }
+
+
+    updateQuickPurchaseEditScreen();
+
+}
+
+
+function removeManagedQuickPurchase() {
+
+    const shortcut =
+        getSelectedManagedQuickPurchase();
+
+    if (!shortcut) return;
+
+
+    const removed = removeQuickPurchase(
+
+        shortcut.categoryId,
+
+        shortcut.optionId
+
+    );
+
+
+    if (!removed) {
+
+        document.getElementById(
+            "quickPurchaseEditMessage"
+        ).textContent =
+            "Unable to remove shortcut. Please try again.";
+
+        return;
+
+    }
+
+
+    closeQuickPurchaseEditScreen();
+
+}
+
+/* ========================================
+   ADD QUICK PURCHASE
+======================================== */
+
+let newQuickPurchaseCategoryId = null;
+
+let newQuickPurchaseOptionId = null;
+
+
+/* Open shortcut creation */
+
+function openQuickPurchaseAddScreen() {
+
+    if (
+        getQuickPurchases().length >= MAX_QUICK_PURCHASES
+    ) {
+
+        return;
+
+    }
+
+    newQuickPurchaseCategoryId = null;
+
+    newQuickPurchaseOptionId = null;
+
+    showQuickPurchaseCategorySelection();
+
+}
+
+
+/* Cancel shortcut creation */
+
+function closeQuickPurchaseAddScreen() {
+
+    newQuickPurchaseCategoryId = null;
+
+    newQuickPurchaseOptionId = null;
+
+    renderQuickPurchaseManagement();
+
+    showScreen("quickPurchaseManagementScreen");
+
+}
+
+
+/* Find available options in a category */
+
+function getAvailableQuickPurchaseOptions(category) {
+
+    if (!category || !Array.isArray(category.purchaseOptions)) {
+
+        return [];
+
+    }
+
+    return category.purchaseOptions.filter(option =>
+
+        !getQuickPurchase(category.id, option.id)
+
+    );
+
+}
+
+
+/* Reusable selection button */
+
+function createQuickPurchaseSelectionButton(
+    name,
+    detail,
+    trailingText,
+    disabled,
+    action
+) {
+
+    const button = document.createElement("button");
+
+    button.type = "button";
+
+    button.className = "quickPurchaseSelectionButton";
+
+    button.disabled = disabled;
+
+
+    const info = document.createElement("div");
+
+    info.className = "quickPurchaseSelectionInfo";
+
+
+    const nameElement = document.createElement("div");
+
+    nameElement.className = "quickPurchaseSelectionName";
+
+    nameElement.textContent = name;
+
+    info.appendChild(nameElement);
+
+
+    if (detail) {
+
+        const detailElement = document.createElement("div");
+
+        detailElement.className =
+            "quickPurchaseSelectionDetail";
+
+        detailElement.textContent = detail;
+
+        info.appendChild(detailElement);
+
+    }
+
+
+    const trailing = document.createElement("div");
+
+    trailing.className = "quickPurchaseSelectionPrice";
+
+    trailing.textContent = trailingText;
+
+
+    button.append(info, trailing);
+
+    button.addEventListener("click", action);
+
+    return button;
+
+}
+
+
+/* Category selection */
+
+function showQuickPurchaseCategorySelection() {
+
+    newQuickPurchaseCategoryId = null;
+
+    newQuickPurchaseOptionId = null;
+
+
+    const list = document.getElementById(
+        "quickPurchaseCategorySelectionList"
+    );
+
+    const message = document.getElementById(
+        "quickPurchaseCategoryEmptyMessage"
+    );
+
+    list.replaceChildren();
+
+    message.textContent = "";
+
+
+    let availableCategoryCount = 0;
+
+
+    dailyCategories.forEach(category => {
+
+        const availableOptions =
+            getAvailableQuickPurchaseOptions(category);
+
+        const availableCount = availableOptions.length;
+
+        const disabled = availableCount === 0;
+
+
+        if (!disabled) {
+
+            availableCategoryCount++;
+
+        }
+
+
+        let detail;
+
+        if (category.purchaseOptions.length === 0) {
+
+            detail = "No purchase options";
+
+        } else if (disabled) {
+
+            detail = "All purchase options configured";
+
+        } else {
+
+            detail = `${availableCount} available ${
+                availableCount === 1 ? "option" : "options"
+            }`;
+
+        }
+
+
+        const button =
+            createQuickPurchaseSelectionButton(
+
+                category.name,
+
+                detail,
+
+                disabled ? "" : "›",
+
+                disabled,
+
+                () => {
+
+                    newQuickPurchaseCategoryId = category.id;
+
+                    showQuickPurchaseOptionSelection();
+
+                }
+
+            );
+
+
+        list.appendChild(button);
+
+    });
+
+
+    if (availableCategoryCount === 0) {
+
+        message.textContent =
+            "No available purchase options. Create a new " +
+            "purchase option in Daily Expenses first.";
+
+    }
+
+
+    showScreen("quickPurchaseAddScreen");
+
+}
+
+
+/* Purchase option selection */
+
+function showQuickPurchaseOptionSelection() {
+
+    newQuickPurchaseOptionId = null;
+
+
+    const category = dailyCategories.find(
+        item => item.id === newQuickPurchaseCategoryId
+    );
+
+    if (!category) {
+
+        showQuickPurchaseCategorySelection();
+
+        return;
+
+    }
+
+
+    document.getElementById(
+        "quickPurchaseSelectedCategoryName"
+    ).textContent = category.name;
+
+
+    const list = document.getElementById(
+        "quickPurchaseOptionSelectionList"
+    );
+
+    list.replaceChildren();
+
+
+    category.purchaseOptions.forEach(option => {
+
+        const alreadyConfigured = Boolean(
+
+            getQuickPurchase(category.id, option.id)
+
+        );
+
+
+        const button =
+            createQuickPurchaseSelectionButton(
+
+                option.name,
+
+                alreadyConfigured
+                    ? "Already configured"
+                    : "",
+
+                formatCurrency(option.price),
+
+                alreadyConfigured,
+
+                () => {
+
+                    newQuickPurchaseOptionId = option.id;
+
+                    showQuickPurchaseNewIconSelection();
+
+                }
+
+            );
+
+
+        list.appendChild(button);
+
+    });
+
+
+    showScreen("quickPurchaseOptionSelectScreen");
+
+}
+
+
+/* Icon selection */
+
+function showQuickPurchaseNewIconSelection() {
+
+    const resolved = resolveQuickPurchase({
+
+        categoryId: newQuickPurchaseCategoryId,
+
+        optionId: newQuickPurchaseOptionId
+
+    });
+
+
+    if (!resolved) {
+
+        showQuickPurchaseOptionSelection();
+
+        return;
+
+    }
+
+
+    document.getElementById(
+        "quickPurchaseNewIconName"
+    ).textContent = resolved.option.name;
+
+
+    document.getElementById(
+        "quickPurchaseNewIconMessage"
+    ).textContent = "";
+
+
+    const grid = document.getElementById(
+        "quickPurchaseNewIconGrid"
+    );
+
+    grid.replaceChildren();
+
+
+    const shortcuts = getQuickPurchaseDetails();
+
+
+    QUICK_PURCHASE_ICONS.forEach(icon => {
+
+        const available =
+            isQuickPurchaseIconAvailable(icon.id);
+
+
+        const owner = shortcuts.find(
+            shortcut => shortcut.iconId === icon.id
+        );
+
+
+        const button = document.createElement("button");
+
+        button.type = "button";
+
+        button.className = "quickPurchaseIconChoice";
+
+        button.disabled = !available;
+
+
+        const symbol = document.createElement("span");
+
+        symbol.textContent = icon.symbol;
+
+
+        const label = document.createElement("small");
+
+        label.textContent = !available && owner
+
+            ? owner.name
+
+            : icon.name;
+
+
+        button.append(symbol, label);
+
+
+        button.setAttribute(
+
+            "aria-label",
+
+            !available && owner
+
+                ? `${icon.name}, used by ${owner.name}`
+
+                : `Select ${icon.name}`
+
+        );
+
+
+        button.addEventListener("click", () => {
+
+            saveNewQuickPurchase(icon.id);
+
+        });
+
+
+        grid.appendChild(button);
+
+    });
+
+
+    showScreen("quickPurchaseNewIconScreen");
+
+}
+
+
+/* Save the new shortcut */
+
+function saveNewQuickPurchase(iconId) {
+
+    const message = document.getElementById(
+        "quickPurchaseNewIconMessage"
+    );
+
+    message.textContent = "";
+
+
+    if (
+        !newQuickPurchaseCategoryId ||
+        !newQuickPurchaseOptionId
+    ) {
+
+        return;
+
+    }
+
+
+    if (
+        getQuickPurchases().length >= MAX_QUICK_PURCHASES
+    ) {
+
+        message.textContent =
+            "Maximum of eight Quick Purchases reached.";
+
+        return;
+
+    }
+
+
+    if (getQuickPurchase(
+
+        newQuickPurchaseCategoryId,
+
+        newQuickPurchaseOptionId
+
+    )) {
+
+        message.textContent =
+            "This purchase already has a shortcut.";
+
+        return;
+
+    }
+
+
+    if (!QUICK_PURCHASE_ICONS.some(
+        icon => icon.id === iconId
+    )) {
+
+        return;
+
+    }
+
+
+    const saved = setQuickPurchase(
+
+        newQuickPurchaseCategoryId,
+
+        newQuickPurchaseOptionId,
+
+        iconId
+
+    );
+
+
+    if (!saved) {
+
+        message.textContent =
+            "Unable to save shortcut. Please try again.";
+
+        return;
+
+    }
+
+
+    closeQuickPurchaseAddScreen();
+
+}
+
+/* ========================================
+   QUICK PURCHASE REORDERING
+======================================== */
+
+function reorderQuickPurchases(oldIndex, newIndex) {
+
+    const updatedShortcuts = getQuickPurchases();
+
+    // Preserve the currently occupied wheel positions.
+
+    const occupiedPositions = updatedShortcuts
+        .map(shortcut => shortcut.position)
+        .sort((a, b) => a - b);
+
+    // Reorder the shortcuts using our existing helper.
+
+    const reordered = reorderExpenseArray(
+        updatedShortcuts,
+        oldIndex,
+        newIndex
+    );
+
+    if (!reordered) {
+
+        renderQuickPurchaseManagement();
+
+        return;
+
+    }
+
+    // Assign positions according to the new order.
+
+    updatedShortcuts.forEach((shortcut, index) => {
+
+        shortcut.position = occupiedPositions[index];
+
+    });
+
+    // Save the updated positions.
+
+    const saved = saveQuickPurchases(updatedShortcuts);
+
+    if (!saved) {
+
+        renderQuickPurchaseManagement();
+
+        alert(
+            "Unable to save shortcut order. Please try again."
+        );
+
+        return;
+
+    }
+
+    renderQuickPurchaseManagement();
+
+}
+
+/* ========================================
+   QUICK PURCHASE GESTURE DETECTION
+======================================== */
+
+const QUICK_PURCHASE_HOLD_DURATION = 350;
+
+const QUICK_PURCHASE_MOVEMENT_TOLERANCE = 12;
+
+
+let quickPurchaseGesture = null;
+
+
+/* Start gesture */
+
+function startQuickPurchaseGesture(event) {
+
+    if (!event.isPrimary || event.button !== 0) {
+
+        return;
+
+    }
+
+    if (quickPurchaseGesture) return;
+
+
+    const button = event.currentTarget;
+
+
+    quickPurchaseGesture = {
+
+        pointerId: event.pointerId,
+
+        startX: event.clientX,
+
+        startY: event.clientY,
+
+        longPress: false,
+
+        cancelled: false,
+
+        timer: null
+
+    };
+
+
+    button.setPointerCapture(event.pointerId);
+
+
+    quickPurchaseGesture.timer = setTimeout(() => {
+
+        activateQuickPurchaseLongPress();
+
+    }, QUICK_PURCHASE_HOLD_DURATION);
+
+}
+
+
+/* Activate long press */
+
+function activateQuickPurchaseLongPress() {
+
+    const gesture = quickPurchaseGesture;
+
+    if (!gesture || gesture.cancelled) return;
+
+
+    gesture.longPress = true;
+
+
+    if (getQuickPurchases().length === 0) {
+
+        resetQuickPurchaseGesture();
+
+        openQuickPurchaseManagementScreen();
+
+        return;
+
+    }
+
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+
+    button.classList.add("quickPurchaseHolding");
+
+
+    button.querySelector(":scope > span")
+        .textContent = "Release to Cancel";
+
+
+    openQuickPurchaseWheel();
+
+}
+
+
+/* Track movement */
+
+function moveQuickPurchaseGesture(event) {
+
+    const gesture = quickPurchaseGesture;
+
+    if (!gesture) return;
+
+    if (event.pointerId !== gesture.pointerId) return;
+
+    if (gesture.cancelled) return;
+
+
+    if (gesture.longPress) {
+
+    updateQuickPurchaseWheelSelection(event);
+
+    return;
+
+}
+
+
+    const distance = Math.hypot(
+
+        event.clientX - gesture.startX,
+
+        event.clientY - gesture.startY
+
+    );
+
+
+    if (distance > QUICK_PURCHASE_MOVEMENT_TOLERANCE) {
+
+        clearTimeout(gesture.timer);
+
+        gesture.cancelled = true;
+
+    }
+
+}
+
+
+/* Finish gesture */
+
+function finishQuickPurchaseGesture(event) {
+
+    const gesture = quickPurchaseGesture;
+
+    if (!gesture) return;
+
+    if (event.pointerId !== gesture.pointerId) return;
+
+
+    const button = event.currentTarget;
+
+    const bounds = button.getBoundingClientRect();
+
+
+    const releasedInside =
+
+        event.clientX >= bounds.left &&
+
+        event.clientX <= bounds.right &&
+
+        event.clientY >= bounds.top &&
+
+        event.clientY <= bounds.bottom;
+
+
+    const isTap =
+
+        !gesture.longPress &&
+
+        !gesture.cancelled &&
+
+        releasedInside;
+
+
+    let purchaseToRecord = null;
+
+
+    if (
+        gesture.longPress &&
+        !gesture.cancelled
+    ) {
+
+        // Verify the actual release location.
+
+        updateQuickPurchaseWheelSelection(event);
+
+
+        // Preserve the selection before resetting.
+
+        if (selectedQuickPurchase) {
+
+            purchaseToRecord = {
+                ...selectedQuickPurchase
+            };
+
+        }
+
+    }
+
+
+    // Close the wheel and end the gesture first.
+
+    resetQuickPurchaseGesture();
+
+
+    if (isTap) {
+
+        openQuickPurchaseManagementScreen();
+
+        return;
+
+    }
+
+
+    // Record only a valid selection.
+
+    if (purchaseToRecord) {
+
+        recordSelectedQuickPurchase(
+            purchaseToRecord
+        );
+
+    }
+
+}
+
+
+/* Cancel interrupted gestures */
+
+function cancelQuickPurchaseGesture(event) {
+
+    if (!quickPurchaseGesture) return;
+
+
+    if (
+
+        event.pointerId !== undefined &&
+
+        event.pointerId !== quickPurchaseGesture.pointerId
+
+    ) {
+
+        return;
+
+    }
+
+
+    resetQuickPurchaseGesture();
+
+}
+
+
+/* Restore default button state */
+
+function resetQuickPurchaseGesture() {
+
+    closeQuickPurchaseWheel();
+
+    const gesture = quickPurchaseGesture;
+
+
+    quickPurchaseGesture = null;
+
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+
+    if (gesture) {
+
+        clearTimeout(gesture.timer);
+
+
+        if (button.hasPointerCapture(gesture.pointerId)) {
+
+            button.releasePointerCapture(
+                gesture.pointerId
+            );
+
+        }
+
+    }
+
+
+    button.classList.remove("quickPurchaseHolding");
+
+
+    button.querySelector(":scope > span")
+        .textContent = "Quick Purchase";
+
+}
+
+
+/* Initialize gesture detection */
+
+function initializeQuickPurchaseGestures() {
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+
+    button.addEventListener(
+        "pointerdown",
+        startQuickPurchaseGesture
+    );
+
+
+    button.addEventListener(
+        "pointermove",
+        moveQuickPurchaseGesture
+    );
+
+
+    button.addEventListener(
+        "pointerup",
+        finishQuickPurchaseGesture
+    );
+
+
+    button.addEventListener(
+        "pointercancel",
+        cancelQuickPurchaseGesture
+    );
+
+
+    button.addEventListener(
+        "lostpointercapture",
+        cancelQuickPurchaseGesture
+    );
+
+
+    button.addEventListener("contextmenu", event => {
+
+        event.preventDefault();
+
+    });
+
+
+    // Preserve keyboard and accessibility activation.
+
+    button.addEventListener("click", event => {
+
+        if (event.detail === 0) {
+
+            openQuickPurchaseManagementScreen();
+
+        }
+
+    });
+
+
+    window.addEventListener(
+        "blur",
+        cancelQuickPurchaseGesture
+    );
+
+
+    document.addEventListener("visibilitychange", () => {
+
+        if (document.hidden) {
+
+            resetQuickPurchaseGesture();
+
+        }
+
+    });
+
+
+    window.addEventListener(
+        "resize",
+        resetQuickPurchaseGesture
+    );
+
+}
+
+/* ========================================
+   QUICK PURCHASE RADIAL WHEEL
+======================================== */
+
+const QUICK_PURCHASE_WHEEL_RADIUS = 108;
+
+
+function renderQuickPurchaseWheel() {
+
+    const container = document.getElementById(
+        "quickPurchaseWheelItems"
+    );
+
+    container.replaceChildren();
+
+    const shortcuts = getQuickPurchaseDetails();
+
+    for (const shortcut of shortcuts) {
+
+        const icon = QUICK_PURCHASE_ICONS.find(
+            item => item.id === shortcut.iconId
+        );
+
+        const angle =
+            (shortcut.position - 1) *
+            (Math.PI / 4) -
+            (Math.PI / 2);
+
+        const x =
+            Math.cos(angle) *
+            QUICK_PURCHASE_WHEEL_RADIUS;
+
+        const y =
+            Math.sin(angle) *
+            QUICK_PURCHASE_WHEEL_RADIUS;
+
+        const item = document.createElement("div");
+
+        item.className = "quickPurchaseWheelItem";
+
+        item.textContent = icon?.symbol || "⚡";
+
+        item.style.left = `calc(50% + ${x}px)`;
+
+        item.style.top = `calc(50% + ${y}px)`;
+
+        item.dataset.position = shortcut.position;
+
+        item.dataset.categoryId = shortcut.categoryId;
+
+        item.dataset.optionId = shortcut.optionId;
+
+        container.appendChild(item);
+
+    }
+
+}
+
+
+function openQuickPurchaseWheel() {
+
+    const overlay = document.getElementById(
+        "quickPurchaseWheelOverlay"
+    );
+
+    const wheel = document.getElementById(
+        "quickPurchaseWheel"
+    );
+
+    const button = document.getElementById(
+        "quickPurchaseButton"
+    );
+
+    const iconWrapper = button.querySelector(
+        ".quickIconWrapper"
+    );
+
+    const bounds = iconWrapper.getBoundingClientRect();
+
+    // Default to the centre of the Quick Purchase icon.
+
+    let centerX = bounds.left + bounds.width / 2;
+
+    let centerY = bounds.top + bounds.height / 2;
+
+    // Prefer the user's actual press location.
+
+    if (quickPurchaseGesture) {
+
+        centerX = quickPurchaseGesture.startX;
+
+        centerY = quickPurchaseGesture.startY;
+
+    }
+
+    // Keep the entire wheel within the viewport.
+
+    const screenPadding = 8;
+
+    const wheelSize = 280;
+
+    const halfWheel = wheelSize / 2;
+
+    const viewportWidth = window.innerWidth;
+
+    const viewportHeight = window.innerHeight;
+
+    // Scale down only when necessary on smaller screens.
+
+    const scale = Math.max(
+        0.1,
+        Math.min(
+            1,
+            (viewportWidth - screenPadding * 2) / wheelSize,
+            (viewportHeight - screenPadding * 2) / wheelSize
+        )
+    );
+
+    const safeDistance =
+        halfWheel * scale + screenPadding;
+
+    centerX = Math.max(
+        safeDistance,
+        Math.min(
+            centerX,
+            viewportWidth - safeDistance
+        )
+    );
+
+    centerY = Math.max(
+        safeDistance,
+        Math.min(
+            centerY,
+            viewportHeight - safeDistance
+        )
+    );
+
+    renderQuickPurchaseWheel();
+
+    wheel.style.left = `${centerX}px`;
+
+    wheel.style.top = `${centerY}px`;
+
+    wheel.style.transform =
+        `translate(-50%, -50%) scale(${scale})`;
+
+    overlay.hidden = false;
+
+}
+
+
+function closeQuickPurchaseWheel() {
+
+    const overlay = document.getElementById(
+        "quickPurchaseWheelOverlay"
+    );
+
+    overlay.hidden = true;
+
+    setQuickPurchaseWheelSelection(null);
+
+}
+
+function updateQuickPurchaseWheelSelection(event) {
+
+    const gesture = quickPurchaseGesture;
+
+    if (!gesture || !gesture.longPress) return;
+
+    const movement = Math.hypot(
+
+        event.clientX - gesture.startX,
+
+        event.clientY - gesture.startY
+
+    );
+
+    // Require deliberate movement before selecting.
+
+    if (movement < QUICK_PURCHASE_SELECTION_MOVEMENT) {
+
+        setQuickPurchaseWheelSelection(null);
+
+        return;
+
+    }
+
+    const items = document.querySelectorAll(
+        ".quickPurchaseWheelItem"
+    );
+
+    let closestItem = null;
+
+    let closestDistance = Infinity;
+
+    for (const item of items) {
+
+        const bounds = item.getBoundingClientRect();
+
+        const centerX = bounds.left + bounds.width / 2;
+
+        const centerY = bounds.top + bounds.height / 2;
+
+        const distance = Math.hypot(
+
+            event.clientX - centerX,
+
+            event.clientY - centerY
+
+        );
+
+        // Compensate for the selected icon's enlargement.
+
+        const radius = bounds.width / (
+            item.classList.contains("selected")
+                ? 2.24
+                : 2
+        );
+
+        if (
+            distance <= radius &&
+            distance < closestDistance
+        ) {
+
+            closestItem = item;
+
+            closestDistance = distance;
+
+        }
+
+    }
+
+    if (!closestItem) {
+
+        setQuickPurchaseWheelSelection(null);
+
+        return;
+
+    }
+
+    const shortcut = getQuickPurchaseDetails().find(
+        item =>
+            item.categoryId === closestItem.dataset.categoryId &&
+            item.optionId === closestItem.dataset.optionId
+    );
+
+    setQuickPurchaseWheelSelection(shortcut || null);
+
+}
+
+function setQuickPurchaseWheelSelection(shortcut) {
+
+    selectedQuickPurchase = shortcut;
+
+    const items = document.querySelectorAll(
+        ".quickPurchaseWheelItem"
+    );
+
+    const center = document.querySelector(
+        ".quickPurchaseWheelCenter"
+    );
+
+    const defaultContent = document.getElementById(
+        "quickPurchaseWheelDefault"
+    );
+
+    const preview = document.getElementById(
+        "quickPurchaseWheelPreview"
+    );
+
+    for (const item of items) {
+
+        const isSelected = Boolean(
+
+            shortcut &&
+
+            item.dataset.categoryId === shortcut.categoryId &&
+
+            item.dataset.optionId === shortcut.optionId
+
+        );
+
+        item.classList.toggle("selected", isSelected);
+
+    }
+
+    center.classList.toggle(
+        "hasSelection",
+        Boolean(shortcut)
+    );
+
+    defaultContent.hidden = Boolean(shortcut);
+
+    preview.hidden = !shortcut;
+
+    if (shortcut) {
+
+        document.getElementById(
+            "quickPurchaseWheelPreviewName"
+        ).textContent = shortcut.name;
+
+        document.getElementById(
+            "quickPurchaseWheelPreviewPrice"
+        ).textContent =
+            `$${(shortcut.price / 100).toFixed(2)}`;
+
+    }
+
+}
+
+/* ========================================
+   QUICK PURCHASE RECORDING
+======================================== */
+
+function recordSelectedQuickPurchase(shortcut) {
+
+    if (!shortcut) return null;
+
+
+    // Confirm the shortcut still exists.
+
+    const currentShortcut = getQuickPurchase(
+        shortcut.categoryId,
+        shortcut.optionId
+    );
+
+    if (!currentShortcut) {
+
+        alert(
+            "This Quick Purchase is no longer available."
+        );
+
+        return null;
+
+    }
+
+
+    // Use the shared Daily Expense recording system.
+
+    const purchase = recordDailyPurchaseForCategory(
+
+        shortcut.categoryId,
+
+        shortcut.optionId,
+
+        shortcut.price
+
+    );
+
+
+    if (!purchase) return null;
+
+
+    console.log(
+        "Quick Purchase recorded:",
+        purchase
+    );
+
+    return purchase;
+
+}
+
+/* ========================================
+   QUICK PURCHASE WHEEL SELECTION
+======================================== */
+
+let selectedQuickPurchase = null;
+
+const QUICK_PURCHASE_SELECTION_MOVEMENT = 16;
+
+
+initializeQuickPurchaseGestures();
+
+
+/* Quick Purchase Initialization */
+
+loadQuickPurchases();
+
+saveQuickPurchases(getQuickPurchases());
+
+
+/* Initialization */
+
+applyIconAnimationPreference();
+
 
 /* Initialization */
 
@@ -15511,6 +18943,8 @@ window.matchMedia(
     "change",
     updateSeasonalEffects
 );
+
+
 
 
 /* ========================================

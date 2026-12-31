@@ -4711,7 +4711,7 @@ button:active {
 }
 
 .homeOTPButton img {
-    max-width: 85px;
+    max-width: 120px;
 }
 
 
@@ -5783,5 +5783,1850 @@ body.globalMenuOpen {
 .calendarDailyOTPPurchase
 .calendarDetailsPurchasePrice {
     color: var(--theme-financial-red);
+}
+
+/* ========================================
+   ICON ANIMATION SYSTEM
+======================================== */
+
+/* Decorative animation control */
+
+:root[data-icon-animations="disabled"] .animatedIcon,
+:root[data-icon-animations="disabled"] .animatedIcon::before,
+:root[data-icon-animations="disabled"] .animatedIcon::after {
+    animation: none !important;
+}
+
+
+/* Accessibility - Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .animatedIcon,
+    .animatedIcon::before,
+    .animatedIcon::after {
+        animation: none !important;
+    }
+
+}
+
+/* ========================================
+   ICON ANIMATION - COFFEE CUP
+======================================== */
+
+.coffeeIconWrapper {
+    position: relative;
+    width: 100%;
+    max-width: 120px;
+    aspect-ratio: 1 / 1;
+}
+
+
+/* Steam Container */
+
+.coffeeSteam {
+    position: absolute;
+
+    top: 4%;
+    left: 50%;
+
+    width: 44%;
+    height: 40%;
+
+    transform: translateX(-50%);
+
+    pointer-events: none;
+}
+
+
+/* Individual Steam Wisps */
+
+.steamWisp {
+    position: absolute;
+
+    bottom: 0;
+
+    width: 12px;
+    height: 28px;
+
+    background: linear-gradient(
+        to top,
+        transparent,
+        var(--theme-snowflake),
+        transparent
+    );
+
+    border-radius: 50%;
+
+    filter: blur(3px);
+    opacity: 0;
+
+    animation: coffeeSteamRise 12s ease-out infinite;
+}
+
+
+/* Steam Positions */
+
+.steamWispOne {
+    left: 15%;
+    animation-delay: 0s;
+}
+
+.steamWispTwo {
+    left: 42%;
+    animation-delay: 0.4s;
+}
+
+.steamWispThree {
+    left: 70%;
+    animation-delay: 0.8s;
+}
+
+
+/* Steam Animation */
+
+@keyframes coffeeSteamRise {
+
+    0% {
+        opacity: 0;
+        transform: translate(0, 0) scale(0.6);
+    }
+
+    6% {
+    opacity: 0.65;
+}
+
+14% {
+    opacity: 0.45;
+    transform: translate(5px, -18px) scale(1);
+}
+
+    25%, 100% {
+        opacity: 0;
+        transform: translate(-4px, -36px) scale(1.4);
+    }
+
+}
+
+/* Coffee Steam - Light Mode */
+
+:root[data-theme="light"] .steamWisp {
+    background: linear-gradient(
+        to top,
+        transparent,
+        #555555,
+        transparent
+    );
+
+    filter: blur(2px);
+}
+
+/* ========================================
+   ICON ANIMATION - MONTHLY CALENDAR
+======================================== */
+
+.monthlyAnimatedIcon {
+    transform-origin: center 80%;
+    animation: monthlyCalendarFlip 16s ease-in-out infinite;
+    animation-delay: 4s;
+}
+
+@keyframes monthlyCalendarFlip {
+
+    0%, 100% {
+        transform: perspective(300px) rotateX(0deg);
+        filter: brightness(1);
+    }
+
+    3% {
+        transform: perspective(300px) rotateX(-12deg)
+                   translateY(-3px);
+        filter: brightness(1.12);
+    }
+
+    6% {
+        transform: perspective(300px) rotateX(8deg);
+        filter: brightness(1.05);
+    }
+
+    9% {
+        transform: perspective(300px) rotateX(-4deg);
+    }
+
+    12%, 100% {
+        transform: perspective(300px) rotateX(0deg);
+        filter: brightness(1);
+    }
+
+}
+
+/* ========================================
+   ICON ANIMATION - YEARLY PIGGY BANK
+======================================== */
+
+.yearlyIconWrapper {
+    position: relative;
+    width: 100%;
+    max-width: 120px;
+    aspect-ratio: 1 / 1;
+}
+
+
+/* Gold Coin */
+
+.yearlyFallingCoin {
+    position: absolute;
+
+    top: 15%;
+    left: 55%;
+
+    width: 18px;
+    height: 18px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: linear-gradient(
+        135deg,
+        #fff0a3,
+        #facc15,
+        #ca8a04
+    );
+
+    border: 2px solid #eab308;
+    border-radius: 50%;
+
+    color: #92400e;
+    font-size: 11px;
+    font-weight: bold;
+
+    box-shadow: 0 0 5px rgba(250, 204, 21, 0.4);
+
+    opacity: 0;
+    pointer-events: none;
+
+    animation: yearlyCoinDrop 18s ease-in infinite;
+    animation-delay: 8s;
+}
+
+
+/* Piggy Bank */
+
+.yearlyAnimatedIcon {
+    transform-origin: center bottom;
+
+    animation: yearlyPiggyBounce 18s ease-in-out infinite;
+    animation-delay: 8s;
+}
+
+
+/* Falling Coin Animation */
+
+@keyframes yearlyCoinDrop {
+
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -30px) rotateY(0deg);
+    }
+
+    1% {
+        opacity: 1;
+    }
+
+    4% {
+        opacity: 1;
+        transform: translate(-50%, 0) rotateY(360deg);
+    }
+
+    5%, 100% {
+        opacity: 0;
+        transform: translate(-50%, 8px) rotateY(360deg);
+    }
+
+}
+
+
+/* Piggy Bank Reaction */
+
+@keyframes yearlyPiggyBounce {
+
+    0%, 5% {
+        transform: scale(1);
+    }
+
+    6% {
+        transform: scale(1.05, 0.94);
+    }
+
+    8% {
+        transform: scale(0.98, 1.04);
+    }
+
+    10%, 100% {
+        transform: scale(1);
+    }
+
+}
+
+/* ========================================
+   ICON ANIMATION - SHOPPING BAG
+======================================== */
+
+.otpAnimatedIcon {
+    transform-origin: center 15%;
+    animation: shoppingBagWiggle 20s ease-in-out infinite;
+    animation-delay: 11s;
+}
+
+@keyframes shoppingBagWiggle {
+
+    0% {
+        transform: rotate(0deg);
+    }
+
+    1.5% {
+        transform: rotate(-8deg);
+    }
+
+    3% {
+        transform: rotate(8deg);
+    }
+
+    4.5% {
+        transform: rotate(-5deg);
+    }
+
+    6% {
+        transform: rotate(3deg);
+    }
+
+    7.5%, 100% {
+        transform: rotate(0deg);
+    }
+
+}
+
+/* ========================================
+   ICON ANIMATION - QUICK PURCHASE
+======================================== */
+
+.quickIconWrapper {
+    position: relative;
+    width: 100%;
+    max-width: 120px;
+    aspect-ratio: 1 / 1;
+}
+
+
+/* Lightning Pulse */
+
+.quickAnimatedIcon {
+    transform-origin: center;
+    animation: quickLightningPulse 22s ease-in-out infinite;
+    animation-delay: 14s;
+}
+
+@keyframes quickLightningPulse {
+
+    0%, 100% {
+        transform: scale(1);
+        filter: none;
+    }
+
+    2% {
+        transform: scale(1.06);
+        filter: brightness(1.2)
+                drop-shadow(0 0 8px #facc15);
+    }
+
+    4% {
+        transform: scale(1);
+        filter: none;
+    }
+
+    6% {
+        transform: scale(1.04);
+        filter: brightness(1.15)
+                drop-shadow(0 0 5px #facc15);
+    }
+
+    8%, 100% {
+        transform: scale(1);
+        filter: none;
+    }
+
+}
+
+
+/* Lightning Sparks */
+
+.quickSpark {
+    position: absolute;
+
+    width: 5px;
+    height: 5px;
+
+    background-color: #facc15;
+    border-radius: 1px;
+
+    box-shadow: 0 0 6px #eab308;
+
+    opacity: 0;
+    pointer-events: none;
+
+    animation: quickSparkBurst 22s ease-out infinite;
+    animation-delay: 14s;
+}
+
+.quickSparkOne {
+    top: 25%;
+    left: 20%;
+
+    --spark-x: -16px;
+    --spark-y: -14px;
+}
+
+.quickSparkTwo {
+    top: 18%;
+    left: 75%;
+
+    --spark-x: 14px;
+    --spark-y: -18px;
+}
+
+.quickSparkThree {
+    top: 65%;
+    left: 80%;
+
+    --spark-x: 18px;
+    --spark-y: 8px;
+}
+
+
+/* Spark Movement */
+
+@keyframes quickSparkBurst {
+
+    0% {
+        opacity: 0;
+        transform: translate(0, 0)
+                   rotate(45deg) scale(0.5);
+    }
+
+    2% {
+        opacity: 1;
+    }
+
+    5%, 100% {
+        opacity: 0;
+        transform: translate(
+            var(--spark-x),
+            var(--spark-y)
+        ) rotate(90deg) scale(0.2);
+    }
+
+}
+
+/* ========================================
+   HISTORICAL DAILY PURCHASE MANAGEMENT
+======================================== */
+
+#dailyEditPurchaseDate,
+#dailyEditCategoryName {
+    color: var(--theme-text);
+    font-size: 16px;
+    font-weight: bold;
+    overflow-wrap: anywhere;
+}
+
+.dailyEditCategoryLabel {
+    margin-top: 18px !important;
+}
+
+#dailyEditNameInput,
+#dailyEditCostInput {
+    width: 100%;
+    min-width: 0;
+    padding: 14px 12px;
+
+    background-color: var(--theme-input-background);
+    color: var(--theme-text);
+
+    border: 2px solid var(--theme-border);
+    border-radius: 12px;
+
+    font-family: inherit;
+    font-size: 16px;
+
+    outline: none;
+}
+
+#dailyEditCostInput {
+    font-size: 28px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+#dailyEditNameInput:focus,
+#dailyEditCostInput:focus {
+    border-color: var(--theme-brand);
+}
+
+#dailyEditNameInput::placeholder,
+#dailyEditCostInput::placeholder {
+    color: var(--theme-text-muted);
+}
+
+#dailyEditValidationMessage {
+    color: var(--theme-financial-red);
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+#dailyEditValidationMessage:empty {
+    display: none;
+}
+
+#dailyPurchaseEditScreen >
+#deleteDailyHistoricalPurchaseButton {
+    background-color: transparent;
+    color: var(--theme-financial-red);
+    border: 1px solid var(--theme-brand);
+    font-size: 16px;
+}
+
+#saveDailyEditButton:disabled,
+#deleteDailyHistoricalPurchaseButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Daily Purchase Edit Validation */
+
+#dailyEditNameInput.dailyEditInputInvalid,
+#dailyEditCostInput.dailyEditInputInvalid {
+    border-color: var(--theme-invalid-border);
+    background-color: var(--theme-invalid-background);
+}
+
+#dailyEditSuccessMessage {
+    color: var(--theme-financial-green);
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+#dailyEditSuccessMessage[hidden] {
+    display: none;
+}
+
+/* Historical Daily Purchase Deletion */
+
+#dailyDeletePurchaseCategory {
+    color: var(--theme-text-secondary);
+    font-size: 14px;
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+}
+
+#dailyDeletePurchaseName {
+    color: var(--theme-text);
+    font-size: 20px;
+    font-weight: bold;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+}
+
+#dailyDeletePurchaseCost {
+    color: var(--theme-financial-red);
+    font-size: 36px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+}
+
+#dailyDeletePurchaseDate {
+    color: var(--theme-text-secondary);
+    font-size: 14px;
+    margin-bottom: 24px;
+}
+
+#dailyDeleteValidationMessage {
+    color: var(--theme-financial-red);
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 16px;
+}
+
+#dailyDeleteValidationMessage:empty {
+    display: none;
+}
+
+#confirmDailyPurchaseDeleteButton:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* ========================================
+   OTP CHANGE ALLOWANCE BUTTON
+======================================== */
+
+#changeOTPAllowanceButton {
+
+    display: block;
+
+    width: auto;
+
+    margin: 16px auto 0;
+
+    padding: 9px 18px;
+
+    background-color: transparent;
+
+    color: var(--theme-text-secondary);
+
+    border: 1px solid var(--theme-border);
+
+    border-radius: 8px;
+
+    font-size: 13px;
+
+    font-weight: 600;
+
+    cursor: pointer;
+
+}
+
+#changeOTPAllowanceButton:hover {
+
+    background-color: var(--theme-surface-raised);
+
+    color: var(--theme-text);
+
+}
+
+#changeOTPAllowanceButton:active {
+
+    transform: scale(0.97);
+
+}
+
+/* ========================================
+   QUICK PURCHASE CONFIGURATION
+======================================== */
+
+.quickPurchaseConfigPanel {
+
+    background-color: var(--theme-surface);
+
+    border-radius: 16px;
+
+    padding: 18px 14px;
+
+    margin: 20px 0;
+
+}
+
+.quickPurchaseConfigHeader {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    text-align: left;
+
+    margin-bottom: 16px;
+
+}
+
+.quickPurchaseConfigHeader img {
+
+    width: 48px;
+
+    height: 48px;
+
+    object-fit: contain;
+
+}
+
+.quickPurchaseConfigInfo {
+
+    flex: 1;
+
+    color: var(--theme-text);
+
+}
+
+#quickPurchaseConfigCount {
+
+    color: var(--theme-text-secondary);
+
+    font-size: 12px;
+
+    margin-top: 5px;
+
+}
+
+#quickPurchaseConfigStatus {
+
+    color: var(--theme-text-secondary);
+
+    font-size: 14px;
+
+    margin-bottom: 14px;
+
+}
+
+#quickPurchaseConfigStatus.quickPurchaseEnabled {
+
+    color: var(--theme-financial-green);
+
+}
+
+#configureQuickPurchaseButton {
+
+    width: 100%;
+
+    padding: 13px;
+
+    background-color: var(--theme-brand);
+
+    color: var(--theme-on-brand);
+
+    font-size: 14px;
+
+}
+
+#configureQuickPurchaseButton:disabled {
+
+    opacity: 0.4;
+
+    cursor: not-allowed;
+
+}
+
+#quickPurchaseIconPicker {
+
+    margin-top: 18px;
+
+}
+
+#quickPurchaseIconGrid {
+
+    display: grid;
+
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 8px;
+
+    margin-bottom: 14px;
+
+}
+
+.quickPurchaseIconChoice {
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    gap: 5px;
+
+    min-width: 0;
+
+    min-height: 72px;
+
+    padding: 8px 4px;
+
+    background-color: var(--theme-surface-raised);
+
+    color: var(--theme-text);
+
+    border: 1px solid var(--theme-border);
+
+    border-radius: 10px;
+
+}
+
+.quickPurchaseIconChoice span {
+
+    font-size: 28px;
+
+}
+
+.quickPurchaseIconChoice small {
+
+    font-size: 10px;
+
+    font-weight: normal;
+
+    overflow-wrap: anywhere;
+
+}
+
+.quickPurchaseIconChoice.selectedIcon {
+
+    border: 2px solid var(--theme-brand-highlight);
+
+}
+
+.quickPurchaseIconChoice:disabled {
+
+    opacity: 0.35;
+
+    cursor: not-allowed;
+
+}
+
+.quickPurchaseSecondaryButton {
+
+    width: 100%;
+
+    padding: 10px;
+
+    background-color: var(--theme-back-button);
+
+    color: var(--theme-back-button-text);
+
+    font-size: 13px;
+
+}
+
+#removeQuickPurchaseButton {
+
+    width: 100%;
+
+    padding: 12px;
+
+    margin-top: 12px;
+
+    background-color: transparent;
+
+    color: var(--theme-financial-red);
+
+    border: 1px solid var(--theme-brand);
+
+    font-size: 13px;
+
+}
+
+#quickPurchaseConfigMessage {
+
+    color: var(--theme-financial-red);
+
+    font-size: 12px;
+
+    margin-top: 10px;
+
+}
+
+#quickPurchaseConfigMessage:empty {
+
+    display: none;
+
+}
+
+.quickPurchaseConfigPanel [hidden] {
+
+    display: none;
+
+}
+
+/* ========================================
+   QUICK PURCHASE MANAGEMENT SCREEN
+======================================== */
+
+#quickPurchaseManagementScreen h1 {
+
+    margin-bottom: 8px;
+
+}
+
+#quickPurchaseManagementCount {
+
+    color: var(--theme-text-secondary);
+
+    font-size: 13px;
+
+    margin-bottom: 24px;
+
+}
+
+#quickPurchaseManagementCount.limitReached {
+
+    color: var(--theme-financial-red);
+
+}
+
+.quickPurchaseInstructions {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 14px;
+
+    margin-bottom: 24px;
+
+    background-color: var(--theme-surface);
+
+    border-radius: 12px;
+
+    text-align: left;
+
+}
+
+.quickPurchaseInstructions img {
+
+    width: 42px;
+
+    height: 42px;
+
+    flex-shrink: 0;
+
+    object-fit: contain;
+
+}
+
+.quickPurchaseInstructions p {
+
+    margin: 0;
+
+    font-size: 13px;
+
+    line-height: 1.5;
+
+}
+
+#quickPurchaseManagementList {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+
+}
+
+.quickPurchaseManagementRow {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 12px;
+
+    padding: 16px 12px;
+
+    background-color: var(--theme-surface);
+
+    border-radius: 12px;
+
+    text-align: left;
+
+}
+
+.quickPurchaseManagementIcon {
+
+    width: 48px;
+
+    flex-shrink: 0;
+
+    font-size: 32px;
+
+    text-align: center;
+
+}
+
+.quickPurchaseManagementInfo {
+
+    flex: 1;
+
+    min-width: 0;
+
+}
+
+.quickPurchaseManagementName {
+
+    color: var(--theme-text);
+
+    font-size: 16px;
+
+    font-weight: bold;
+
+    overflow-wrap: anywhere;
+
+}
+
+.quickPurchaseManagementCategory {
+
+    color: var(--theme-text-secondary);
+
+    font-size: 12px;
+
+    margin-top: 4px;
+
+    overflow-wrap: anywhere;
+
+}
+
+.quickPurchaseManagementPrice {
+
+    color: var(--theme-financial-green);
+
+    font-size: 15px;
+
+    font-weight: bold;
+
+    margin-top: 6px;
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+#quickPurchaseEmptyMessage {
+
+    padding: 30px 18px;
+
+    background-color: var(--theme-surface);
+
+    border-radius: 16px;
+
+}
+
+#quickPurchaseEmptyMessage h2 {
+
+    color: var(--theme-text);
+
+    font-size: 18px;
+
+    margin: 0 0 12px;
+
+}
+
+#quickPurchaseEmptyMessage p {
+
+    font-size: 13px;
+
+    line-height: 1.6;
+
+    margin: 0;
+
+}
+
+#quickPurchaseEmptyMessage[hidden] {
+
+    display: none;
+
+}
+
+/* ========================================
+   QUICK PURCHASE SHORTCUT SETTINGS
+======================================== */
+
+.quickPurchaseManagementSettings {
+
+    flex-shrink: 0;
+
+    width: 42px;
+
+    height: 42px;
+
+    padding: 0;
+
+    background-color: var(--theme-surface-raised);
+
+    color: var(--theme-text-secondary);
+
+    font-size: 22px;
+
+    border-radius: 10px;
+
+}
+
+#quickPurchaseEditName {
+
+    margin-bottom: 8px;
+
+    overflow-wrap: anywhere;
+
+}
+
+#quickPurchaseEditCategory {
+
+    color: var(--theme-text-secondary);
+
+    font-size: 14px;
+
+    margin-bottom: 24px;
+
+    overflow-wrap: anywhere;
+
+}
+
+.quickPurchaseEditPanel {
+
+    background-color: var(--theme-surface);
+
+    border-radius: 16px;
+
+    padding: 24px 14px;
+
+    margin-bottom: 24px;
+
+}
+
+#quickPurchaseEditIcon {
+
+    font-size: 64px;
+
+    margin-bottom: 18px;
+
+}
+
+.quickPurchaseEditPanel p {
+
+    font-size: 14px;
+
+    margin: 0 0 8px;
+
+}
+
+#quickPurchaseEditPrice {
+
+    color: var(--theme-text);
+
+    font-size: 36px;
+
+    font-weight: bold;
+
+    font-variant-numeric: tabular-nums;
+
+    overflow-wrap: anywhere;
+
+}
+
+#quickPurchaseEditIconPicker {
+
+    background-color: var(--theme-surface);
+
+    border-radius: 12px;
+
+    padding: 14px;
+
+    margin-bottom: 20px;
+
+}
+
+#quickPurchaseEditIconPicker[hidden] {
+
+    display: none;
+
+}
+
+#quickPurchaseEditIconGrid {
+
+    display: grid;
+
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 8px;
+
+    margin-bottom: 14px;
+
+}
+
+#quickPurchaseEditScreen > #removeManagedQuickPurchaseButton {
+
+    background-color: transparent;
+
+    color: var(--theme-financial-red);
+
+    border: 1px solid var(--theme-brand);
+
+    font-size: 16px;
+
+    margin-top: 16px;
+
+}
+
+#quickPurchaseEditMessage {
+
+    color: var(--theme-financial-red);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+
+    margin-top: 12px;
+
+}
+
+#quickPurchaseEditMessage:empty {
+
+    display: none;
+
+}
+
+/* ========================================
+   ADD QUICK PURCHASE
+======================================== */
+
+#quickPurchaseManagementScreen > #addQuickPurchaseButton {
+
+    margin-top: 20px;
+
+    font-size: 16px;
+
+    color: var(--theme-brand-highlight);
+
+}
+
+#addQuickPurchaseButton:disabled {
+
+    opacity: 0.4;
+
+    cursor: not-allowed;
+
+}
+
+#quickPurchaseAddLimitMessage {
+
+    color: var(--theme-financial-red);
+
+    font-size: 13px;
+
+    margin-bottom: 16px;
+
+}
+
+#quickPurchaseAddLimitMessage:empty {
+
+    display: none;
+
+}
+
+#quickPurchaseAddScreen h1,
+#quickPurchaseOptionSelectScreen h1,
+#quickPurchaseNewIconScreen h1 {
+
+    margin-bottom: 12px;
+
+    overflow-wrap: anywhere;
+
+}
+
+.quickPurchaseSelectionDescription {
+
+    font-size: 14px;
+
+    margin-bottom: 24px;
+
+}
+
+.quickPurchaseSelectionList {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+
+}
+
+.quickPurchaseSelectionButton {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 12px;
+
+    width: 100%;
+
+    padding: 18px 14px;
+
+    background-color: var(--theme-brand);
+
+    color: var(--theme-on-brand);
+
+    border-radius: 12px;
+
+    text-align: left;
+
+}
+
+.quickPurchaseSelectionInfo {
+
+    flex: 1;
+
+    min-width: 0;
+
+}
+
+.quickPurchaseSelectionName {
+
+    font-size: 16px;
+
+    font-weight: bold;
+
+    overflow-wrap: anywhere;
+
+}
+
+.quickPurchaseSelectionDetail {
+
+    font-size: 12px;
+
+    font-weight: normal;
+
+    margin-top: 5px;
+
+    opacity: 0.85;
+
+}
+
+.quickPurchaseSelectionPrice {
+
+    font-size: 15px;
+
+    font-weight: bold;
+
+    white-space: nowrap;
+
+}
+
+.quickPurchaseSelectionButton:disabled {
+
+    background-color: var(--theme-surface);
+
+    color: var(--theme-text-disabled);
+
+    cursor: not-allowed;
+
+}
+
+.quickPurchaseSelectionMessage {
+
+    color: var(--theme-text-secondary);
+
+    font-size: 13px;
+
+    line-height: 1.6;
+
+    margin-top: 20px;
+
+}
+
+.quickPurchaseSelectionMessage:empty {
+
+    display: none;
+
+}
+
+#quickPurchaseNewIconName {
+
+    color: var(--theme-text);
+
+    font-size: 18px;
+
+    font-weight: bold;
+
+    overflow-wrap: anywhere;
+
+}
+
+#quickPurchaseNewIconGrid {
+
+    display: grid;
+
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    gap: 8px;
+
+}
+
+#quickPurchaseNewIconMessage {
+
+    color: var(--theme-financial-red);
+
+    font-size: 13px;
+
+    margin-top: 14px;
+
+}
+
+#quickPurchaseNewIconMessage:empty {
+
+    display: none;
+
+}
+
+/* ========================================
+   QUICK PURCHASE REORDERING
+======================================== */
+
+.quickPurchaseManagementRow {
+
+    gap: 8px;
+
+}
+
+.quickPurchaseManagementRow .expenseDragHandle {
+
+    flex-shrink: 0;
+
+}
+
+.quickPurchaseManagementRow .expenseDragHandle:disabled {
+
+    opacity: 0.3;
+
+    cursor: default;
+
+}
+
+/* ========================================
+   QUICK PURCHASE GESTURE DETECTION
+======================================== */
+
+#quickPurchaseButton {
+
+    touch-action: none;
+
+    user-select: none;
+
+    -webkit-user-select: none;
+
+    -webkit-touch-callout: none;
+
+    -webkit-tap-highlight-color: transparent;
+
+}
+
+#quickPurchaseButton img {
+
+    pointer-events: none;
+
+    -webkit-user-drag: none;
+
+}
+
+
+/* Temporary long-press feedback */
+
+#quickPurchaseButton.quickPurchaseHolding
+.quickIconWrapper {
+
+    filter: drop-shadow(
+        0 0 12px rgba(255, 215, 0, 0.85)
+    );
+
+    transform: scale(1.08);
+
+}
+
+#quickPurchaseButton.quickPurchaseHolding
+.quickAnimatedIcon,
+
+#quickPurchaseButton.quickPurchaseHolding
+.quickSpark {
+
+    animation: none;
+
+}
+
+#quickPurchaseButton.quickPurchaseHolding
+> span {
+
+    color: var(--theme-financial-gold);
+
+}
+
+/* ========================================
+   HOMEPAGE FIVE-ICON LAYOUT
+======================================== */
+
+.homeNavigationGrid {
+
+    grid-template-areas:
+
+        "daily monthly"
+
+        "quick quick"
+
+        "yearly otp";
+
+}
+
+
+/* Daily Expenses — Top Left */
+
+.homeNavigationGrid > button:nth-of-type(1) {
+
+    grid-area: daily;
+
+}
+
+
+/* Monthly Expenses — Top Right */
+
+.homeNavigationGrid > button:nth-of-type(2) {
+
+    grid-area: monthly;
+
+}
+
+
+/* Yearly Expenses — Bottom Left */
+
+.homeNavigationGrid > button:nth-of-type(3) {
+
+    grid-area: yearly;
+
+}
+
+
+/* Quick Purchase — Centre */
+
+#homeScreen #quickPurchaseButton {
+
+    grid-area: quick;
+
+    width: 100%;
+
+    max-width: 160px;
+
+    justify-self: center;
+
+}
+
+
+/* One Time Purchase — Bottom Right */
+
+#homeScreen #recordOTPButton {
+
+    grid-area: otp;
+
+    width: 100%;
+
+    margin: 0;
+
+}
+
+/* ========================================
+   QUICK PURCHASE POSITION NUMBERS
+======================================== */
+
+.quickPurchasePosition {
+
+    width: 22px;
+
+    flex-shrink: 0;
+
+    text-align: center;
+
+    font-size: 14px;
+
+    font-weight: 700;
+
+    color: var(--theme-financial-gold);
+
+    font-variant-numeric: tabular-nums;
+
+}
+
+.quickPurchasePositionNote {
+
+    font-size: 12px;
+
+    line-height: 1.5;
+
+    text-align: center;
+
+    color: var(--theme-text-muted);
+
+    margin: 12px 8px;
+
+}
+
+/* ========================================
+   QUICK PURCHASE RADIAL WHEEL
+======================================== */
+
+#quickPurchaseWheelOverlay {
+
+    position: fixed;
+
+    inset: 0;
+
+    z-index: 3000;
+
+    background: rgba(0, 0, 0, 0.78);
+
+    pointer-events: none;
+
+}
+
+
+#quickPurchaseWheelOverlay[hidden] {
+
+    display: none;
+
+}
+
+
+#quickPurchaseWheel {
+
+    position: absolute;
+
+    width: 280px;
+
+    height: 280px;
+
+    transform: translate(-50%, -50%);
+
+}
+
+
+.quickPurchaseWheelRing {
+
+    position: absolute;
+
+    top: 50%;
+
+    left: 50%;
+
+    width: 216px;
+
+    height: 216px;
+
+    transform: translate(-50%, -50%);
+
+    border: 1px solid var(--theme-border);
+
+    border-radius: 50%;
+
+    background: var(--theme-background);
+
+}
+
+
+#quickPurchaseWheelItems {
+
+    position: absolute;
+
+    inset: 0;
+
+}
+
+
+.quickPurchaseWheelItem {
+
+    position: absolute;
+
+    width: 56px;
+
+    height: 56px;
+
+    transform: translate(-50%, -50%);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background: var(--theme-surface-raised);
+
+    border: 1px solid var(--theme-border);
+
+    border-radius: 50%;
+
+    font-size: 30px;
+
+    box-sizing: border-box;
+
+}
+
+
+.quickPurchaseWheelCenter {
+
+    position: absolute;
+
+    top: 50%;
+
+    left: 50%;
+
+    width: 70px;
+
+    height: 70px;
+
+    transform: translate(-50%, -50%);
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background: var(--theme-surface);
+
+    border: 2px solid var(--theme-brand);
+
+    border-radius: 50%;
+
+    box-sizing: border-box;
+
+}
+
+
+.quickPurchaseWheelLightning {
+
+    font-size: 30px;
+
+    line-height: 1.1;
+
+}
+
+
+.quickPurchaseWheelCancel {
+
+    font-size: 10px;
+
+    font-weight: 700;
+
+    text-transform: uppercase;
+
+    color: var(--theme-text-muted);
+
+}
+
+/* ========================================
+   QUICK PURCHASE WHEEL SELECTION
+======================================== */
+
+.quickPurchaseWheelItem.selected {
+
+    background: var(--theme-brand);
+
+    border: 2px solid #facc15;
+
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.6);
+
+    transform: translate(-50%, -50%) scale(1.12);
+
+    z-index: 2;
+
+}
+
+
+#quickPurchaseWheelDefault {
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+}
+
+
+#quickPurchaseWheelDefault[hidden],
+#quickPurchaseWheelPreview[hidden] {
+
+    display: none;
+
+}
+
+
+.quickPurchaseWheelCenter.hasSelection {
+
+    width: 126px;
+
+    height: 126px;
+
+}
+
+
+#quickPurchaseWheelPreview {
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    justify-content: center;
+
+    width: 100%;
+
+    padding: 10px;
+
+    box-sizing: border-box;
+
+    gap: 5px;
+
+}
+
+
+#quickPurchaseWheelPreviewName {
+
+    font-size: 12px;
+
+    font-weight: 700;
+
+    text-align: center;
+
+    overflow-wrap: anywhere;
+
+    display: -webkit-box;
+
+    -webkit-line-clamp: 2;
+
+    line-clamp: 2;
+
+    -webkit-box-orient: vertical;
+
+    overflow: hidden;
+
+}
+
+
+#quickPurchaseWheelPreviewPrice {
+
+    font-size: 22px;
+
+    font-weight: 700;
+
+    color: var(--theme-financial-green);
+
+}
+
+
+.quickPurchaseWheelPreviewHint {
+
+    font-size: 9px;
+
+    text-align: center;
+
+    color: var(--theme-text-muted);
+
 }
 

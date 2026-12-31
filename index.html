@@ -22,8 +22,8 @@
 </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bucked Up</title>
-    <link rel="stylesheet" href="style.css?v=10">
+    <title>Buck Up</title>
+    <link rel="stylesheet" href="style.css?v=11">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -110,6 +110,14 @@ aria-controls="globalMenuPanel"
 
     <nav class="globalMenuOptions">
 
+        <button onclick="openHomeFromMenu()">
+    <img
+        src="assets/branding/logo.png"
+        alt=""
+        draggable="false">
+    <span>Home</span>
+</button>
+
         <button onclick="openCalendarFromMenu()">
             <img
                 src="assets/icons/calendar/calendar.png"
@@ -117,7 +125,7 @@ aria-controls="globalMenuPanel"
             <span>Spending Calendar</span>
         </button>
 
-        <button disabled>
+       <button onclick="openQuickPurchaseManagementScreen()">
             <img
                 src="assets/icons/quick-purchase/quick-purchase.png"
                 alt="">
@@ -131,13 +139,13 @@ aria-controls="globalMenuPanel"
 
         <button disabled>
             <span class="globalMenuSymbol">ⓘ</span>
-            <span>About Bucked Up</span>
+            <span>About Buck Up</span>
         </button>
 
     </nav>
 
     <div class="globalMenuFooter">
-        Bucked Up
+        Buck Up
     </div>
 
 </aside>
@@ -145,14 +153,14 @@ aria-controls="globalMenuPanel"
     <div class="container">
 
         <div class="appLogo">
-    <img src="assets/branding/logo.png" alt="Bucked Up Logo">
+    <img src="assets/branding/logo.png" alt="Buck Up Logo">
 </div>
 
        <!-- Home Screen -->
 
 <section id="homeScreen" class="screen active">
 
-    <h1>Bucked Up</h1>
+    <h1>Buck Up</h1>
 
     <div class="dateTimePanel">
         <div id="currentDate"></div>
@@ -167,10 +175,22 @@ aria-controls="globalMenuPanel"
             class="homeNavigationButton"
             onclick="showScreen('dailyScreen')">
 
-            <img
-                src="assets/icons/daily/coffee.png"
-                alt=""
-                draggable="false">
+            <div class="coffeeIconWrapper">
+
+    <img
+        src="assets/icons/daily/coffee.png"
+        alt=""
+        draggable="false">
+
+    <div class="coffeeSteam" aria-hidden="true">
+
+        <div class="steamWisp steamWispOne animatedIcon"></div>
+        <div class="steamWisp steamWispTwo animatedIcon"></div>
+        <div class="steamWisp steamWispThree animatedIcon"></div>
+
+    </div>
+
+</div>
 
             <span>Daily Expenses</span>
 
@@ -184,6 +204,7 @@ aria-controls="globalMenuPanel"
 
             <img
                 src="assets/icons/monthly/monthly.png"
+                class="monthlyAnimatedIcon animatedIcon"
                 alt=""
                 draggable="false">
 
@@ -197,10 +218,18 @@ aria-controls="globalMenuPanel"
             class="homeNavigationButton"
             onclick="renderYearlyExpenses(); showScreen('yearlyScreen')">
 
-            <img
-                src="assets/icons/yearly/yearly.png"
-                alt=""
-                draggable="false">
+            <div class="yearlyIconWrapper">
+
+    <img
+        src="assets/icons/yearly/yearly.png"
+        class="yearlyAnimatedIcon animatedIcon"
+        alt=""
+        draggable="false">
+
+    <div class="yearlyFallingCoin animatedIcon"
+         aria-hidden="true">$</div>
+
+</div>
 
             <span>Yearly Expenses</span>
 
@@ -208,61 +237,277 @@ aria-controls="globalMenuPanel"
 
         <!-- Quick Purchase -->
 
-        <button
-            id="quickPurchaseButton"
-            class="homeNavigationButton"
-            type="button"
-            disabled>
+<button
+    id="quickPurchaseButton"
+    class="homeNavigationButton"
+    type="button"
+    aria-label="Quick Purchase. Tap to manage or hold to select.">
 
-            <img
-                src="assets/icons/quick-purchase/quick-purchase.png"
-                alt=""
-                draggable="false">
+    <div class="quickIconWrapper">
+
+    <img
+        src="assets/icons/quick-purchase/quick-purchase.png"
+        class="quickAnimatedIcon animatedIcon"
+        alt=""
+        draggable="false">
+
+    <span class="quickSpark quickSparkOne animatedIcon"
+          aria-hidden="true"></span>
+
+    <span class="quickSpark quickSparkTwo animatedIcon"
+          aria-hidden="true"></span>
+
+    <span class="quickSpark quickSparkThree animatedIcon"
+          aria-hidden="true"></span>
+
+</div>
 
             <span>Quick Purchase</span>
 
-        </button>
+                </button>
 
-    </div>
-
-    <!-- One Time Purchase -->
-
-    <!-- One Time Purchase -->
-
-<div class="homeOTPRow">
+        <!-- One Time Purchase -->
 
     <button
         id="recordOTPButton"
         class="homeNavigationButton homeOTPButton"
         type="button"
-        onclick="openOTPPurchaseScreen()"
-        disabled>
+        onclick="openOTPPurchaseScreen()">
 
         <img
             src="assets/icons/onetimepurchase/onetimepurchase.png"
+            class="otpAnimatedIcon animatedIcon"
             alt=""
             draggable="false">
 
-        <span>One Time Purchase</span>
+                <span>One Time Purchase</span>
 
     </button>
+
+    </div>
+
+</section>
+
+<!-- QUICK PURCHASE MANAGEMENT SCREEN -->
+
+<section id="quickPurchaseManagementScreen" class="screen">
+
+    <h1>Quick Purchases</h1>
+
+    <div id="quickPurchaseManagementCount">
+        0/8 shortcuts configured
+    </div>
+
+    <div class="quickPurchaseInstructions">
+
+        <img
+            src="assets/icons/quick-purchase/quick-purchase.png"
+            alt=""
+            draggable="false">
+
+        <p>
+            Configure shortcuts for your most frequent
+            daily purchases.
+        </p>
+
+    </div>
+
+    <div id="quickPurchaseManagementList"></div>
+
+    <p class="quickPurchasePositionNote">
+
+    Position numbers correspond to clockwise
+    positions on your Quick Purchase wheel,
+    starting at the top.
+
+</p>
 
     <button
-        id="otpSettingsButton"
-        class="homeOTPSettingsButton"
-        type="button"
-        onclick="openOTPSettingsScreen()"
-        aria-label="One Time Purchase Settings">
+    id="addQuickPurchaseButton"
+    class="addExpenseButton"
+    type="button"
+    onclick="openQuickPurchaseAddScreen()">
 
-        ⚙
+    + Add Quick Purchase
+
+</button>
+
+<div id="quickPurchaseAddLimitMessage"></div>
+
+    <div id="quickPurchaseEmptyMessage" hidden>
+
+        <h2>No Quick Purchases Yet</h2>
+
+        <p>
+    Add your first Quick Purchase using the button above.
+    You can also configure shortcuts from your
+    Daily Expense purchase option settings.
+</p>
+
+    </div>
+
+    <button
+        class="backButton"
+        onclick="closeQuickPurchaseManagementScreen()">
+
+        Back
 
     </button>
 
-</div>
+</section>
 
-<div id="otpAllowanceRequiredMessage" hidden>
-    Set a monthly allowance before recording a purchase.
-</div>
+<!-- QUICK PURCHASE CATEGORY SELECTION -->
+
+<section id="quickPurchaseAddScreen" class="screen">
+
+    <h1>Add Quick Purchase</h1>
+
+    <p class="quickPurchaseSelectionDescription">
+
+        Select a Daily Expense category.
+
+    </p>
+
+    <div id="quickPurchaseCategorySelectionList"
+        class="quickPurchaseSelectionList"></div>
+
+    <div id="quickPurchaseCategoryEmptyMessage"
+        class="quickPurchaseSelectionMessage"></div>
+
+    <button
+        class="backButton"
+        onclick="closeQuickPurchaseAddScreen()">
+
+        Back
+
+    </button>
+
+</section>
+
+
+<!-- QUICK PURCHASE OPTION SELECTION -->
+
+<section id="quickPurchaseOptionSelectScreen" class="screen">
+
+    <h1 id="quickPurchaseSelectedCategoryName"></h1>
+
+    <p class="quickPurchaseSelectionDescription">
+
+        Select a purchase option.
+
+    </p>
+
+    <div id="quickPurchaseOptionSelectionList"
+        class="quickPurchaseSelectionList"></div>
+
+    <button
+        class="backButton"
+        onclick="showQuickPurchaseCategorySelection()">
+
+        Back
+
+    </button>
+
+</section>
+
+
+<!-- QUICK PURCHASE ICON SELECTION -->
+
+<section id="quickPurchaseNewIconScreen" class="screen">
+
+    <h1>Choose an Icon</h1>
+
+    <div id="quickPurchaseNewIconName"></div>
+
+    <p class="quickPurchaseSelectionDescription">
+
+        Choose a unique icon for this shortcut.
+
+    </p>
+
+    <div id="quickPurchaseNewIconGrid"></div>
+
+    <div id="quickPurchaseNewIconMessage"
+        role="status"></div>
+
+    <button
+        class="backButton"
+        onclick="showQuickPurchaseOptionSelection()">
+
+        Back
+
+    </button>
+
+</section>
+
+<!-- QUICK PURCHASE SHORTCUT SETTINGS -->
+
+<section id="quickPurchaseEditScreen" class="screen">
+
+    <h1 id="quickPurchaseEditName"></h1>
+
+    <div id="quickPurchaseEditCategory"></div>
+
+    <div class="quickPurchaseEditPanel">
+
+        <div id="quickPurchaseEditIcon"></div>
+
+        <p>Price per Purchase</p>
+
+        <div id="quickPurchaseEditPrice"></div>
+
+    </div>
+
+    <button
+        type="button"
+        onclick="toggleQuickPurchaseEditIconPicker()">
+
+        Change Icon
+
+    </button>
+
+    <div id="quickPurchaseEditIconPicker" hidden>
+
+        <p>Choose a unique icon</p>
+
+        <div id="quickPurchaseEditIconGrid"></div>
+
+        <button
+            class="quickPurchaseSecondaryButton"
+            onclick="toggleQuickPurchaseEditIconPicker()">
+
+            Cancel
+
+        </button>
+
+    </div>
+
+    <button
+        id="removeManagedQuickPurchaseButton"
+        type="button"
+        onclick="removeManagedQuickPurchase()">
+
+        Remove Shortcut
+
+    </button>
+
+    <p class="purchaseManagementNote">
+
+        Removing a shortcut does not delete the
+        purchase option or its spending history.
+
+    </p>
+
+    <div id="quickPurchaseEditMessage"
+        role="status"></div>
+
+    <button
+        class="backButton"
+        onclick="closeQuickPurchaseEditScreen()">
+
+        Back
+
+    </button>
 
 </section>
 
@@ -313,11 +558,12 @@ aria-controls="globalMenuPanel"
 
             <label class="settingsSwitch">
                 <input
-                    type="checkbox"
-                    id="iconAnimationsPreference"
-                    aria-label="Icon Animations"
-                    checked
-                    disabled>
+                    <input
+    type="checkbox"
+    id="iconAnimationsPreference"
+    aria-label="Icon Animations"
+    onchange="changeIconAnimations(this.checked)"
+    checked>
                 <span class="settingsSlider"></span>
             </label>
 
@@ -571,6 +817,75 @@ aria-controls="globalMenuPanel"
 
     </div>
 
+    <!-- Existing Allowance Scheduling -->
+
+<div id="allowanceSchedulePanel"
+    class="allowanceManagementPanel"
+    hidden>
+
+    <h2>Apply Changes</h2>
+
+    <div class="allowanceDescription">
+        Choose when your new monthly allowance
+        should take effect.
+    </div>
+
+
+    <!-- Effective Immediately -->
+
+    <label class="allowanceChoice">
+
+        <input
+            type="radio"
+            name="allowanceScheduleChoice"
+            value="immediate"
+            onchange="updateAllowanceForm()"
+        >
+
+        <div class="allowanceChoiceContent">
+
+            <div class="allowanceChoiceHeader">
+                <span>Effective Immediately</span>
+            </div>
+
+            <div class="allowanceChoiceDescription">
+                Update this month's allowance
+                and all future months.
+            </div>
+
+        </div>
+
+    </label>
+
+
+    <!-- Starting Next Month -->
+
+    <label class="allowanceChoice">
+
+        <input
+            type="radio"
+            name="allowanceScheduleChoice"
+            value="nextMonth"
+            checked
+            onchange="updateAllowanceForm()"
+        >
+
+        <div class="allowanceChoiceContent">
+
+            <div class="allowanceChoiceHeader">
+                <span>Starting Next Month</span>
+            </div>
+
+            <div class="allowanceChoiceDescription">
+                Keep this month's allowance unchanged.
+            </div>
+
+        </div>
+
+    </label>
+
+</div>
+
 
     <!-- Current Month Settings -->
 
@@ -583,10 +898,11 @@ aria-controls="globalMenuPanel"
     <div id="allowanceDaysRemaining"></div>
 
     <div class="allowanceDescription">
-        You're setting your allowance partway through
-        the month. Choose how much you would like
-        to budget for the remaining days.
-    </div>
+    Choose how much of your new monthly
+    allowance to apply to the current month.
+    Previously recorded spending will not
+    be affected.
+</div>
 
 
     <!-- Prorated Allowance -->
@@ -612,7 +928,7 @@ aria-controls="globalMenuPanel"
             </div>
 
             <div class="allowanceChoiceDescription">
-                Recommended for the remaining days.
+                Calculated using the remaining days of this month.
             </div>
 
         </div>
@@ -697,74 +1013,7 @@ aria-controls="globalMenuPanel"
 </div>
 
 
-<!-- Existing Allowance Scheduling -->
 
-<div id="allowanceSchedulePanel"
-    class="allowanceManagementPanel"
-    hidden>
-
-    <h2>Apply Changes</h2>
-
-    <div class="allowanceDescription">
-        Choose when your new monthly allowance
-        should take effect.
-    </div>
-
-
-    <!-- Effective Immediately -->
-
-    <label class="allowanceChoice">
-
-        <input
-            type="radio"
-            name="allowanceScheduleChoice"
-            value="immediate"
-            onchange="updateAllowanceForm()"
-        >
-
-        <div class="allowanceChoiceContent">
-
-            <div class="allowanceChoiceHeader">
-                <span>Effective Immediately</span>
-            </div>
-
-            <div class="allowanceChoiceDescription">
-                Update this month's allowance
-                and all future months.
-            </div>
-
-        </div>
-
-    </label>
-
-
-    <!-- Starting Next Month -->
-
-    <label class="allowanceChoice">
-
-        <input
-            type="radio"
-            name="allowanceScheduleChoice"
-            value="nextMonth"
-            checked
-            onchange="updateAllowanceForm()"
-        >
-
-        <div class="allowanceChoiceContent">
-
-            <div class="allowanceChoiceHeader">
-                <span>Starting Next Month</span>
-            </div>
-
-            <div class="allowanceChoiceDescription">
-                Keep this month's allowance unchanged.
-            </div>
-
-        </div>
-
-    </label>
-
-</div>
 
     <!-- Allowance Preview -->
 
@@ -839,6 +1088,71 @@ aria-controls="globalMenuPanel"
     <button onclick="renamePurchaseOption(selectedPurchaseOptionId)">
         Rename
     </button>
+
+    <!-- Quick Purchase Configuration -->
+
+<div class="quickPurchaseConfigPanel">
+
+    <div class="quickPurchaseConfigHeader">
+
+        <img
+            src="assets/icons/quick-purchase/quick-purchase.png"
+            alt=""
+            draggable="false">
+
+        <div class="quickPurchaseConfigInfo">
+
+            <strong>Quick Purchase</strong>
+
+            <div id="quickPurchaseConfigCount">
+                0/8 shortcuts used
+            </div>
+
+        </div>
+
+    </div>
+
+    <div id="quickPurchaseConfigStatus"></div>
+
+    <button
+        id="configureQuickPurchaseButton"
+        type="button"
+        onclick="toggleQuickPurchaseIconPicker()">
+
+        Add to Quick Purchases
+
+    </button>
+
+    <div id="quickPurchaseIconPicker" hidden>
+
+        <p>Choose a unique icon</p>
+
+        <div id="quickPurchaseIconGrid"></div>
+
+        <button
+            class="quickPurchaseSecondaryButton"
+            onclick="toggleQuickPurchaseIconPicker()">
+
+            Cancel
+
+        </button>
+
+    </div>
+
+    <button
+        id="removeQuickPurchaseButton"
+        type="button"
+        onclick="removeSelectedQuickPurchase()"
+        hidden>
+
+        Remove Shortcut
+
+    </button>
+
+    <div id="quickPurchaseConfigMessage"
+        role="status"></div>
+
+</div>
 
     <button id="deletePurchaseOptionButton"
         onclick="deletePurchaseOption(selectedPurchaseOptionId)">
@@ -1855,13 +2169,22 @@ aria-controls="globalMenuPanel"
 
     <div class="otpRemainingPanel">
 
-        <p>Remaining Monthly Allowance</p>
+    <p>Remaining Monthly Allowance</p>
 
-        <div id="otpRemainingAllowance">
-            --
-        </div>
-
+    <div id="otpRemainingAllowance">
+        --
     </div>
+
+    <button
+        id="changeOTPAllowanceButton"
+        type="button"
+        onclick="openOTPSettingsScreen()">
+
+        Change Allowance
+
+    </button>
+
+</div>
 
 
     <!-- Purchase Information -->
@@ -1940,6 +2263,167 @@ aria-controls="globalMenuPanel"
 
         Back
 
+    </button>
+
+</section>
+
+<!-- DAILY PURCHASE EDIT SCREEN -->
+
+<section id="dailyPurchaseEditScreen" class="screen">
+
+    <h1>Edit Daily Purchase</h1>
+
+    <div class="otpEditDatePanel">
+
+        <p>Purchase Date</p>
+
+        <div id="dailyEditPurchaseDate">--</div>
+
+        <p class="dailyEditCategoryLabel">Category</p>
+
+        <div id="dailyEditCategoryName">--</div>
+
+    </div>
+
+    <div class="otpPurchasePanel">
+
+        <label for="dailyEditNameInput">
+            Purchase:
+        </label>
+
+        <input
+            id="dailyEditNameInput"
+            type="text"
+            placeholder="Enter purchase name"
+            oninput="validateDailyPurchaseEditInput()"
+            autocomplete="off"
+            maxlength="100"
+        >
+
+        <label for="dailyEditCostInput">
+            Cost:
+        </label>
+
+        <div class="otpCostInputWrapper">
+
+            <span>$</span>
+
+            <input
+                id="dailyEditCostInput"
+                type="text"
+                inputmode="decimal"
+                oninput="validateDailyPurchaseEditInput()"
+                placeholder="0.00"
+                autocomplete="off"
+            >
+
+        </div>
+
+    </div>
+
+    <div
+        id="dailyEditValidationMessage"
+        role="alert"
+    ></div>
+
+    <div
+    id="dailyEditSuccessMessage"
+    role="status"
+    hidden
+></div>
+
+    <p class="purchaseManagementNote">
+        Changes will only affect this recorded purchase.
+        Your purchase options and other spending records
+        will not be affected.
+    </p>
+
+    <button
+    id="saveDailyEditButton"
+    type="button"
+    onclick="saveDailyPurchaseChanges()"
+    disabled
+>
+    Save Changes
+</button>
+
+    <button
+    id="deleteDailyHistoricalPurchaseButton"
+    type="button"
+    onclick="openDailyPurchaseDeleteScreen()"
+    disabled
+>
+    Delete Purchase
+</button>
+
+    <button
+        class="backButton"
+        type="button"
+        onclick="closeDailyPurchaseEditScreen()"
+    >
+        Back
+    </button>
+
+</section>
+
+<!-- DAILY PURCHASE DELETE SCREEN -->
+
+<section id="dailyPurchaseDeleteScreen" class="screen">
+
+    <h1>Delete Daily Purchase</h1>
+
+    <div class="otpDeletePanel">
+
+        <div class="otpDeleteHeading">
+            Delete this purchase?
+        </div>
+
+        <div id="dailyDeletePurchaseCategory">
+            --
+        </div>
+
+        <div id="dailyDeletePurchaseName">
+            --
+        </div>
+
+        <div id="dailyDeletePurchaseCost">
+            --
+        </div>
+
+        <div id="dailyDeletePurchaseDate">
+            --
+        </div>
+
+        <div class="otpDeleteWarning">
+
+            This purchase will be permanently
+            removed from your spending records.
+
+            This action cannot be undone.
+
+        </div>
+
+    </div>
+
+    <div
+        id="dailyDeleteValidationMessage"
+        role="alert"
+    ></div>
+
+    <button
+        id="confirmDailyPurchaseDeleteButton"
+        type="button"
+        onclick="deleteSelectedHistoricalDailyPurchase()"
+    >
+        Confirm Deletion
+    </button>
+
+    <button
+        class="backButton"
+        type="button"
+        onclick="cancelDailyPurchaseDelete()"
+    >
+        Cancel
     </button>
 
 </section>
@@ -2274,12 +2758,12 @@ aria-controls="globalMenuPanel"
     <!-- Back Button -->
 
     <button
-        class="backButton"
-        onclick="showScreen('homeScreen')">
+    class="backButton"
+    onclick="closeOTPSettingsScreen()">
 
-        Back
+    Back
 
-    </button>
+</button>
 
 </section>
 
@@ -2288,7 +2772,53 @@ aria-controls="globalMenuPanel"
     </div>
 
     <script src="Sortable.min.js"></script>
-<script src="script.js?v=10"></script>
+<script src="script.js?v=11"></script>
+
+<!-- Quick Purchase Radial Wheel -->
+
+<div
+    id="quickPurchaseWheelOverlay"
+    hidden
+    aria-hidden="true"
+>
+
+    <div id="quickPurchaseWheel">
+
+        <div class="quickPurchaseWheelRing"></div>
+
+        <div id="quickPurchaseWheelItems"></div>
+
+        <div class="quickPurchaseWheelCenter">
+
+    <div id="quickPurchaseWheelDefault">
+
+        <span class="quickPurchaseWheelLightning">
+            ⚡
+        </span>
+
+        <span class="quickPurchaseWheelCancel">
+            Cancel
+        </span>
+
+    </div>
+
+    <div id="quickPurchaseWheelPreview" hidden>
+
+        <div id="quickPurchaseWheelPreviewName"></div>
+
+        <div id="quickPurchaseWheelPreviewPrice"></div>
+
+        <div class="quickPurchaseWheelPreviewHint">
+            Release to record
+        </div>
+
+    </div>
+
+</div>
+
+    </div>
+
+</div>
 
 </body>
 
