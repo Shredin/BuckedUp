@@ -1,3 +1,1348 @@
+/* ========================================
+   BUCK UP DATA STORAGE REGISTRY
+======================================== */
+
+const BUCK_UP_STORAGE_KEYS = Object.freeze({
+
+    
+
+    financialData: Object.freeze([
+
+        "dailyCategories",
+        "dailyActivity",
+        "dailyAllowanceHistory",
+        "dailyCategoryHistory",
+
+        "monthlyExpenses",
+        "monthlyExpenseHistory",
+
+        "yearlyExpenses",
+        "yearlyExpenseHistory",
+
+        "otpAllowanceSettings",
+        "otpAllowanceHistory",
+        "otpPurchases",
+
+        "quickPurchases"
+
+    ]),
+
+    accountingMetadata: Object.freeze([
+
+        "lastProcessedAllowanceMonth",
+        "lastProcessedExpenseMonth",
+        "lastProcessedExpenseYear"
+
+    ]),
+
+    devicePreferences: Object.freeze([
+
+        "appPreferences"
+
+    ]),
+
+    temporaryData: Object.freeze([
+
+        "lastQuickPurchase"
+
+    ])
+
+});
+
+/* ========================================
+   BUCK UP CENTRALIZED STORAGE ENGINE
+======================================== */
+
+function createBuckUpStorage(userId = null) {
+
+    if (
+        userId !== null &&
+        (
+            typeof userId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
+        )
+    ) {
+        throw new Error("Invalid account ID.");
+    }
+
+    function resolveKey(key) {
+
+        if (
+            userId === null ||
+            BUCK_UP_STORAGE_KEYS.devicePreferences.includes(key)
+        ) {
+            return key;
+        }
+
+        const scopedKeys = [
+            "cloudSyncState",
+            ...BUCK_UP_STORAGE_KEYS.financialData,
+            ...BUCK_UP_STORAGE_KEYS.accountingMetadata,
+            ...BUCK_UP_STORAGE_KEYS.temporaryData,
+            BUCK_UP_RESTORE_JOURNAL_KEY
+        ];
+
+        if (!scopedKeys.includes(key)) {
+            throw new Error("Unregistered storage key.");
+        }
+
+        return `buckUp:account:${userId.toLowerCase()}:${key}`;
+
+    }
+
+    return Object.freeze({
+
+        getItem(key) {
+            return window.localStorage.getItem(resolveKey(key));
+        },
+
+        setItem(key, value) {
+            return window.localStorage.setItem(resolveKey(key), value);
+        },
+
+        removeItem(key) {
+            return window.localStorage.removeItem(resolveKey(key));
+        }
+
+    });
+
+}
+
+const buckUpStorage =
+    createBuckUpStorage(buckUpStartupUserId);
+
+/* ========================================
+   BACKUP RESTORE RECOVERY ENGINE
+======================================== */
+
+const BUCK_UP_RESTORE_JOURNAL_KEY =
+    "buckUpRestoreJournal";
+
+
+function getBuckUpRestoreKeys() {
+
+    return [
+
+        ...BUCK_UP_STORAGE_KEYS.financialData,
+        ...BUCK_UP_STORAGE_KEYS.accountingMetadata,
+        ...BUCK_UP_STORAGE_KEYS.devicePreferences,
+        ...BUCK_UP_STORAGE_KEYS.temporaryData
+
+    ];
+
+}
+
+
+function validBuckUpRestoreValues(values) {
+
+    const keys = getBuckUpRestoreKeys();
+
+    return (
+
+        values !== null &&
+        typeof values === "object" &&
+        !Array.isArray(values) &&
+        Object.keys(values).length === keys.length &&
+
+        keys.every(key =>
+
+            Object.prototype.hasOwnProperty.call(
+                values, key
+            ) &&
+
+            (
+                values[key] === null ||
+                typeof values[key] === "string"
+            )
+
+        )
+
+    );
+
+}
+
+
+function replaceBuckUpStorageValues(values) {
+
+    if (!validBuckUpRestoreValues(values)) {
+
+        throw new Error("Invalid recovery data.");
+
+    }
+
+    if (
+        buckUpStorage.getItem(
+            BUCK_UP_RESTORE_JOURNAL_KEY
+        ) === null
+    ) {
+
+        throw new Error("Missing restore recovery journal.");
+
+    }
+
+    const keys = getBuckUpRestoreKeys();
+
+
+    // Remove values that need replacing.
+
+    for (const key of keys) {
+
+        if (buckUpStorage.getItem(key) !== values[key]) {
+
+            buckUpStorage.removeItem(key);
+
+        }
+
+    }
+
+
+    // Write the replacement values.
+
+    for (const key of keys) {
+
+        if (
+            values[key] !== null &&
+            buckUpStorage.getItem(key) !== values[key]
+        ) {
+
+            buckUpStorage.setItem(key, values[key]);
+
+        }
+
+    }
+
+}
+
+
+function recoverInterruptedBuckUpRestore() {
+
+    const raw = buckUpStorage.getItem(
+        BUCK_UP_RESTORE_JOURNAL_KEY
+    );
+
+    if (raw === null) return false;
+
+    const journal = JSON.parse(raw);
+
+    if (
+        journal?.schemaVersion !== 1 ||
+        !validBuckUpRestoreValues(journal.data)
+    ) {
+
+        throw new Error("Invalid recovery journal.");
+
+    }
+
+    replaceBuckUpStorageValues(journal.data);
+
+    buckUpStorage.removeItem(
+        BUCK_UP_RESTORE_JOURNAL_KEY
+    );
+
+    return true;
+
+}
+
+function applyBuckUpBackup(backup) {
+
+    const validation = validateBuckUpBackupHistory(backup);
+
+    if (!validation.valid) return "blocked";
+
+    let journalWritten = false;
+
+    try {
+
+        if (
+            buckUpStorage.getItem(
+                BUCK_UP_RESTORE_JOURNAL_KEY
+            ) !== null
+        ) {
+
+            return "recoveryRequired";
+
+        }
+
+
+        // Preserve the existing data.
+
+        const original = {};
+
+        for (const key of getBuckUpRestoreKeys()) {
+
+            original[key] = buckUpStorage.getItem(key);
+
+        }
+
+
+        // Prepare replacement data.
+
+        const replacement = {
+
+            ...backup.data,
+
+            lastQuickPurchase: null
+
+        };
+
+
+        // Save the recovery journal first.
+
+        buckUpStorage.setItem(
+
+            BUCK_UP_RESTORE_JOURNAL_KEY,
+
+            JSON.stringify({
+                schemaVersion: 1,
+                data: original
+            })
+
+        );
+
+        journalWritten = true;
+
+
+        // Apply the backup.
+
+        replaceBuckUpStorageValues(replacement);
+
+
+        // Commit the successful restore.
+
+        buckUpStorage.removeItem(
+            BUCK_UP_RESTORE_JOURNAL_KEY
+        );
+
+        return "success";
+
+
+    } catch (error) {
+
+        console.error("Backup restore failed:", error);
+
+        if (!journalWritten) {
+
+            return "blocked";
+
+        }
+
+
+        // Attempt to recover the original data.
+
+        try {
+
+            if (!recoverInterruptedBuckUpRestore()) {
+
+                throw new Error("Recovery journal missing.");
+
+            }
+
+            return "rolledBack";
+
+        } catch (recoveryError) {
+
+            console.error(
+                "Restore recovery failed:",
+                recoveryError
+            );
+
+            return "recoveryRequired";
+
+        }
+
+    }
+
+}
+
+try {
+
+    if (recoverInterruptedBuckUpRestore()) {
+
+        alert(
+            "An interrupted backup restore was detected. " +
+            "Your original data has been recovered."
+        );
+
+    }
+
+} catch (error) {
+
+    console.error("Backup recovery failed:", error);
+
+    if (document.body) {
+
+        document.body.inert = true;
+
+    }
+
+    alert(
+        "Unable to recover your financial data. " +
+        "Please do not clear your app storage."
+    );
+
+    throw error;
+
+}
+
+/* ========================================
+   BUCK UP DATA SNAPSHOT
+======================================== */
+
+function collectBuckUpStorageSnapshot(
+    includeDevicePreferences = true
+) {
+
+    const keys = [
+
+        ...BUCK_UP_STORAGE_KEYS.financialData,
+
+        ...BUCK_UP_STORAGE_KEYS.accountingMetadata
+
+    ];
+
+    if (includeDevicePreferences) {
+
+        keys.push(
+            ...BUCK_UP_STORAGE_KEYS.devicePreferences
+        );
+
+    }
+
+    const snapshot = {};
+
+    keys.forEach(key => {
+
+        snapshot[key] = buckUpStorage.getItem(key);
+
+    });
+
+    return snapshot;
+
+}
+
+function createBuckUpBackup() {
+
+    return {
+
+        format: "buck-up-backup",
+
+        schemaVersion: 1,
+
+        createdAt: new Date().toISOString(),
+
+        data: collectBuckUpStorageSnapshot()
+
+    };
+
+}
+
+function validateBuckUpBackup(backup) {
+
+    const fail = message => ({
+
+        valid: false,
+        message
+
+    });
+
+    const isObject = value => (
+
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value)
+
+    );
+
+
+    if (!isObject(backup)) {
+
+        return fail("Invalid backup file.");
+
+    }
+
+
+    if (backup.format !== "buck-up-backup") {
+
+        return fail("This is not a Buck Up backup.");
+
+    }
+
+
+    if (backup.schemaVersion !== 1) {
+
+        return fail("Unsupported backup version.");
+
+    }
+
+
+    if (
+        typeof backup.createdAt !== "string" ||
+        !Number.isFinite(Date.parse(backup.createdAt))
+    ) {
+
+        return fail("Invalid backup creation date.");
+
+    }
+
+
+    if (!isObject(backup.data)) {
+
+        return fail("Backup data is missing.");
+
+    }
+
+
+    const expectedKeys = [
+
+        ...BUCK_UP_STORAGE_KEYS.financialData,
+        ...BUCK_UP_STORAGE_KEYS.accountingMetadata,
+        ...BUCK_UP_STORAGE_KEYS.devicePreferences
+
+    ];
+
+
+    const actualKeys = Object.keys(backup.data);
+
+    if (
+        actualKeys.length !== expectedKeys.length ||
+        !expectedKeys.every(key =>
+            Object.prototype.hasOwnProperty.call(
+                backup.data, key
+            )
+        )
+    ) {
+
+        return fail("Backup storage keys are invalid.");
+
+    }
+
+
+    const arrayKeys = [
+
+        "dailyCategories",
+        "monthlyExpenses",
+        "yearlyExpenses",
+        "otpPurchases",
+        "quickPurchases"
+
+    ];
+
+
+    for (const key of expectedKeys) {
+
+        const value = backup.data[key];
+
+        // Missing storage entries are permitted.
+
+        if (value === null) continue;
+
+        if (typeof value !== "string") {
+
+            return fail("Invalid storage value: " + key);
+
+        }
+
+
+        // Validate transition markers.
+
+        if (
+            BUCK_UP_STORAGE_KEYS.accountingMetadata.includes(key)
+        ) {
+
+            const pattern =
+                key === "lastProcessedExpenseYear"
+                    ? /^\d{4}$/
+                    : /^\d{4}-(0[1-9]|1[0-2])$/;
+
+            if (!pattern.test(value)) {
+
+                return fail("Invalid accounting date: " + key);
+
+            }
+
+            continue;
+
+        }
+
+
+        // Validate stored JSON.
+
+        try {
+
+            const parsed = JSON.parse(value);
+
+            const validType = arrayKeys.includes(key)
+                ? Array.isArray(parsed)
+                : isObject(parsed);
+
+            if (!validType) {
+
+                return fail("Invalid data type: " + key);
+
+            }
+
+        } catch (error) {
+
+            return fail("Corrupted data: " + key);
+
+        }
+
+    }
+
+
+    return {
+
+        valid: true,
+        message: "Backup structure is valid."
+
+    };
+
+}
+
+function validateBuckUpBackupConfiguration(backup) {
+
+    const structuralResult = validateBuckUpBackup(backup);
+
+    if (!structuralResult.valid) return structuralResult;
+
+    const read = (key, fallback) =>
+        JSON.parse(backup.data[key] ?? fallback);
+
+    const fail = message => ({
+        valid: false,
+        message
+    });
+
+    const validName = value =>
+        typeof value === "string" &&
+        value.trim().length > 0;
+
+    const validId = value =>
+        typeof value === "string" &&
+        /^[a-zA-Z0-9_-]{1,128}$/.test(value) &&
+        !Object.prototype.hasOwnProperty.call(
+            Object.prototype, value
+        ) &&
+        value !== "prototype";
+
+    const validAmount = (value, minimum = 0) =>
+        Number.isSafeInteger(value) &&
+        value >= minimum &&
+        value <= 99999999900;
+
+    const validNullableAmount = value =>
+        value === null || validAmount(value);
+
+
+    // Validate Daily Expense categories.
+
+    const categories = read("dailyCategories", "[]");
+
+    const categoryMap = new Map();
+
+    for (const category of categories) {
+
+        if (
+            !category ||
+            !validId(category.id) ||
+            !validName(category.name) ||
+            !validNullableAmount(category.monthlyAllowance) ||
+            !Array.isArray(category.purchaseOptions) ||
+            categoryMap.has(category.id)
+        ) {
+
+            return fail("Invalid daily expense category.");
+
+        }
+
+        const optionIds = new Set();
+
+        for (const option of category.purchaseOptions) {
+
+            if (
+                !option ||
+                !validId(option.id) ||
+                !validName(option.name) ||
+                !validAmount(option.price, 1) ||
+                optionIds.has(option.id)
+            ) {
+
+                return fail("Invalid daily purchase option.");
+
+            }
+
+            optionIds.add(option.id);
+
+        }
+
+        categoryMap.set(category.id, optionIds);
+
+    }
+
+
+    // Validate Monthly and Yearly Expenses.
+
+    for (const key of ["monthlyExpenses", "yearlyExpenses"]) {
+
+        const expenses = read(key, "[]");
+
+        const ids = new Set();
+
+        for (const expense of expenses) {
+
+            if (
+                !expense ||
+                !validId(expense.id) ||
+                !validName(expense.name) ||
+                !validNullableAmount(expense.price) ||
+                ids.has(expense.id)
+            ) {
+
+                return fail("Invalid expense record: " + key);
+
+            }
+
+            ids.add(expense.id);
+
+        }
+
+    }
+
+
+    // Validate One-Time Purchase allowance.
+
+    const otpSettings = read(
+        "otpAllowanceSettings",
+        '{"regularAllowance":null,"lastProcessedMonth":null}'
+    );
+
+    if (
+        !validNullableAmount(otpSettings.regularAllowance) ||
+        (
+            otpSettings.lastProcessedMonth !== null &&
+            (
+                typeof otpSettings.lastProcessedMonth !== "string" ||
+                !/^\d{4}-(0[1-9]|1[0-2])$/.test(
+                    otpSettings.lastProcessedMonth
+                )
+            )
+        )
+    ) {
+
+        return fail("Invalid One-Time Purchase allowance.");
+
+    }
+
+
+    // Validate Quick Purchase shortcuts.
+
+    const shortcuts = read("quickPurchases", "[]");
+
+    // Validate category-based Quick Purchases.
+
+if (shortcuts.some(shortcut =>
+    shortcut &&
+    Object.prototype.hasOwnProperty.call(shortcut, "options")
+)) {
+
+    if (shortcuts.length > 8) {
+        return fail("Too many Quick Purchase categories.");
+    }
+
+    const categoryIds = new Set();
+    const categoryIcons = new Set();
+    const categoryPositions = new Set();
+
+    for (const category of shortcuts) {
+
+        if (
+            !category ||
+            !categoryMap.has(category.categoryId) ||
+            !validName(category.iconId) ||
+            !Number.isInteger(category.position) ||
+            category.position < 1 ||
+            category.position > 8 ||
+            categoryIds.has(category.categoryId) ||
+            categoryIcons.has(category.iconId) ||
+            categoryPositions.has(category.position) ||
+            !Array.isArray(category.options) ||
+            category.options.length > 8
+        ) {
+            return fail("Invalid Quick Purchase category.");
+        }
+
+        categoryIds.add(category.categoryId);
+        categoryIcons.add(category.iconId);
+        categoryPositions.add(category.position);
+
+        const optionIds = new Set();
+        const optionIcons = new Set();
+        const optionPositions = new Set();
+
+        for (const option of category.options) {
+
+            if (
+                !option ||
+                !categoryMap.get(category.categoryId).has(option.optionId) ||
+                !validName(option.iconId) ||
+                !Number.isInteger(option.position) ||
+                option.position < 1 ||
+                option.position > 8 ||
+                optionIds.has(option.optionId) ||
+                optionIcons.has(option.iconId) ||
+                optionPositions.has(option.position)
+            ) {
+                return fail("Invalid Quick Purchase option.");
+            }
+
+            optionIds.add(option.optionId);
+            optionIcons.add(option.iconId);
+            optionPositions.add(option.position);
+
+        }
+
+    }
+
+    return {
+        valid: true,
+        message: "Backup configuration is valid."
+    };
+
+}
+
+    const usedIcons = new Set();
+    const usedPositions = new Set();
+    const usedShortcuts = new Set();
+
+    if (shortcuts.length > 8) {
+
+        return fail("Too many Quick Purchase shortcuts.");
+
+    }
+
+    for (const shortcut of shortcuts) {
+
+        if (!shortcut) {
+
+            return fail("Invalid Quick Purchase shortcut.");
+
+        }
+
+        const shortcutKey =
+            shortcut.categoryId + ":" + shortcut.optionId;
+
+        if (
+            !categoryMap.get(shortcut.categoryId)
+                ?.has(shortcut.optionId) ||
+            !validName(shortcut.iconId) ||
+            !Number.isInteger(shortcut.position) ||
+            shortcut.position < 1 ||
+            shortcut.position > 8 ||
+            usedIcons.has(shortcut.iconId) ||
+            usedPositions.has(shortcut.position) ||
+            usedShortcuts.has(shortcutKey)
+        ) {
+
+            return fail("Invalid Quick Purchase configuration.");
+
+        }
+
+        usedIcons.add(shortcut.iconId);
+        usedPositions.add(shortcut.position);
+        usedShortcuts.add(shortcutKey);
+
+    }
+
+
+    return {
+
+        valid: true,
+        message: "Backup configuration is valid."
+
+    };
+
+}
+
+function validateBuckUpBackupHistory(backup) {
+
+    const result = validateBuckUpBackupConfiguration(backup);
+
+    if (!result.valid) return result;
+
+    const read = (key, fallback) =>
+        JSON.parse(backup.data[key] ?? fallback);
+
+    const fail = message => ({
+        valid: false,
+        message
+    });
+
+    const isObject = value =>
+        value !== null &&
+        typeof value === "object" &&
+        !Array.isArray(value);
+
+    const validName = value =>
+        typeof value === "string" &&
+        value.trim().length > 0;
+
+    const validId = value =>
+        typeof value === "string" &&
+        /^[a-zA-Z0-9_-]{1,128}$/.test(value) &&
+        !Object.prototype.hasOwnProperty.call(
+            Object.prototype, value
+        ) &&
+        value !== "prototype";
+
+    const validAmount = (value, minimum = 0) =>
+        Number.isSafeInteger(value) &&
+        value >= minimum &&
+        value <= 99999999900;
+
+    const validDate = value => {
+
+        if (
+            typeof value !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(value)
+        ) return false;
+
+        const date = new Date(value + "T00:00:00Z");
+
+        return Number.isFinite(date.getTime()) &&
+            date.toISOString().slice(0, 10) === value;
+
+    };
+
+    const validMonth = value =>
+        typeof value === "string" &&
+        /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+
+
+    // Validate historical Daily Purchases.
+
+    const dailyActivity = read("dailyActivity", "{}");
+
+    const dailyPurchaseIds = new Set();
+
+    for (const [date, categories] of Object.entries(dailyActivity)) {
+
+        if (!validDate(date) || !isObject(categories)) {
+
+            return fail("Invalid daily activity date.");
+
+        }
+
+        for (const [categoryId, activity] of Object.entries(categories)) {
+
+            if (
+                !validId(categoryId) ||
+                !isObject(activity) ||
+                typeof activity.categoryName !== "string" ||
+                typeof activity.noSpend !== "boolean" ||
+                !Array.isArray(activity.purchases)
+            ) {
+
+                return fail("Invalid daily activity record.");
+
+            }
+
+            if (activity.noSpend && activity.purchases.length > 0) {
+
+                return fail("Conflicting no-spend declaration.");
+
+            }
+
+            for (const purchase of activity.purchases) {
+
+                if (
+                    !isObject(purchase) ||
+                    !validId(purchase.id) ||
+                    !validId(purchase.optionId) ||
+                    !validName(purchase.name) ||
+                    !validAmount(purchase.price, 1) ||
+                    typeof purchase.timestamp !== "string" ||
+                    !Number.isFinite(Date.parse(purchase.timestamp)) ||
+                    dailyPurchaseIds.has(purchase.id)
+                ) {
+
+                    return fail("Invalid historical daily purchase.");
+
+                }
+
+                dailyPurchaseIds.add(purchase.id);
+
+            }
+
+        }
+
+    }
+
+
+    // Validate historical category information.
+
+    const categoryHistory = read("dailyCategoryHistory", "{}");
+
+    for (const [id, history] of Object.entries(categoryHistory)) {
+
+        if (
+            !validId(id) ||
+            !isObject(history) ||
+            !validName(history.name) ||
+            !validDate(history.createdDate) ||
+            (
+                history.deletedDate != null &&
+                !validDate(history.deletedDate)
+            )
+        ) {
+
+            return fail("Invalid category history.");
+
+        }
+
+    }
+
+
+    // Validate historical allowance and expense snapshots.
+
+    const snapshotTypes = [
+
+        ["dailyAllowanceHistory", "allowance"],
+        ["monthlyExpenseHistory", "price"],
+        ["yearlyExpenseHistory", "price"]
+
+    ];
+
+    for (const [key, amountField] of snapshotTypes) {
+
+        const history = read(key, "{}");
+
+        for (const [period, records] of Object.entries(history)) {
+
+            const validPeriod =
+                key === "yearlyExpenseHistory"
+                    ? /^\d{4}$/.test(period)
+                    : validMonth(period);
+
+            if (!validPeriod || !isObject(records)) {
+
+                return fail("Invalid historical period: " + key);
+
+            }
+
+            for (const [id, record] of Object.entries(records)) {
+
+                if (
+                    !validId(id) ||
+                    !isObject(record) ||
+                    !validName(record.name) ||
+                    (
+                        record[amountField] !== null &&
+                        !validAmount(record[amountField])
+                    )
+                ) {
+
+                    return fail("Invalid historical record: " + key);
+
+                }
+
+            }
+
+        }
+
+    }
+
+
+    // Validate historical One-Time Purchase allowances.
+
+    const otpHistory = read("otpAllowanceHistory", "{}");
+
+    for (const [month, allowance] of Object.entries(otpHistory)) {
+
+        if (!validMonth(month) || !validAmount(allowance)) {
+
+            return fail("Invalid historical OTP allowance.");
+
+        }
+
+    }
+
+
+    // Validate One-Time Purchase transactions.
+
+    const otpPurchases = read("otpPurchases", "[]");
+
+    const otpPurchaseIds = new Set();
+
+    for (const purchase of otpPurchases) {
+
+        if (
+            !isObject(purchase) ||
+            !validId(purchase.id) ||
+            !validDate(purchase.date) ||
+            !validName(purchase.name) ||
+            !validAmount(purchase.price, 1) ||
+            otpPurchaseIds.has(purchase.id)
+        ) {
+
+            return fail("Invalid historical OTP purchase.");
+
+        }
+
+        otpPurchaseIds.add(purchase.id);
+
+    }
+
+
+    return {
+
+        valid: true,
+        message: "Backup financial history is valid."
+
+    };
+
+}
+
+let pendingBuckUpRestore = null;
+
+let backupPreviewRequestId = 0;
+
+
+async function previewBuckUpBackup(input) {
+
+    const file = input.files?.[0];
+
+    input.value = "";
+
+    if (!file) return;
+
+    const requestId = ++backupPreviewRequestId;
+
+    pendingBuckUpRestore = null;
+
+    try {
+
+        if (file.size > 20 * 1024 * 1024) {
+
+            throw new Error("The backup file is too large.");
+
+        }
+
+        const backup = JSON.parse(await file.text());
+
+        if (
+            requestId !== backupPreviewRequestId ||
+            !document.getElementById("settingsScreen")
+                .classList.contains("active")
+        ) return;
+
+
+        const validation = validateBuckUpBackupHistory(backup);
+
+        if (!validation.valid) {
+
+            alert(validation.message);
+
+            return;
+
+        }
+
+
+        const read = (key, fallback) =>
+            JSON.parse(backup.data[key] ?? fallback);
+
+
+        const dailyActivity = read("dailyActivity", "{}");
+
+        let dailyPurchaseCount = 0;
+
+        for (const day of Object.values(dailyActivity)) {
+
+            for (const activity of Object.values(day)) {
+
+                dailyPurchaseCount += activity.purchases.length;
+
+            }
+
+        }
+
+
+        document.getElementById(
+            "backupPreviewDate"
+        ).textContent = new Date(
+            backup.createdAt
+        ).toLocaleDateString();
+
+        document.getElementById(
+            "backupPreviewCategories"
+        ).textContent = read("dailyCategories", "[]").length;
+
+        document.getElementById(
+            "backupPreviewDailyPurchases"
+        ).textContent = dailyPurchaseCount;
+
+        document.getElementById(
+            "backupPreviewMonthly"
+        ).textContent = read("monthlyExpenses", "[]").length;
+
+        document.getElementById(
+            "backupPreviewYearly"
+        ).textContent = read("yearlyExpenses", "[]").length;
+
+        document.getElementById(
+            "backupPreviewOTP"
+        ).textContent = read("otpPurchases", "[]").length;
+
+
+        pendingBuckUpRestore = backup;
+
+        showScreen("backupRestoreScreen");
+
+
+    } catch (error) {
+
+        if (requestId !== backupPreviewRequestId) return;
+
+        console.error("Backup preview failed:", error);
+
+        alert("Unable to read this backup file.");
+
+    }
+
+}
+
+
+function closeBackupRestorePreview() {
+
+    backupPreviewRequestId++;
+
+    pendingBuckUpRestore = null;
+
+    showScreen("settingsScreen");
+
+}
+
+function confirmBuckUpRestore() {
+
+    if (
+        !pendingBuckUpRestore ||
+        !document.getElementById("backupRestoreScreen")
+            .classList.contains("active")
+    ) return;
+
+
+    const confirmed = confirm(
+
+        "Restoring this backup will replace all existing " +
+        "financial data and settings.\n\n" +
+
+        "Have you exported a backup of your current data?"
+
+    );
+
+    if (!confirmed) return;
+
+
+    const button = document.getElementById(
+        "confirmBackupRestoreButton"
+    );
+
+    button.disabled = true;
+
+
+    const result = applyBuckUpBackup(
+        pendingBuckUpRestore
+    );
+
+
+    if (result === "blocked") {
+
+        alert(
+            "Unable to restore the backup. " +
+            "Your existing data has not been changed."
+        );
+
+        button.disabled = false;
+
+        return;
+
+    }
+
+
+    pendingBuckUpRestore = null;
+
+
+    if (result === "success") {
+
+        alert("Backup restored successfully.");
+
+    } else if (result === "rolledBack") {
+
+        alert(
+            "The restore failed. " +
+            "Your original data has been recovered."
+        );
+
+    } else {
+
+        alert(
+            "Backup recovery is required. " +
+            "Buck Up will reload. Do not clear your storage."
+        );
+
+    }
+
+    document.body.inert = true;
+
+    window.location.reload();
+
+}
+
+function exportBuckUpBackup() {
+
+    try {
+
+        const backup = createBuckUpBackup();
+
+        const json = JSON.stringify(backup, null, 4);
+
+        const blob = new Blob(
+            [json],
+            { type: "application/json" }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        link.download =
+            "BuckUp-Backup-" +
+            new Date().toISOString().slice(0, 10) +
+            ".json";
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+        setTimeout(() => {
+
+            URL.revokeObjectURL(url);
+
+        }, 60000);
+
+    } catch (error) {
+
+        console.error("Backup export failed:", error);
+
+        alert("Unable to export your backup. Please try again.");
+
+    }
+
+}
+
 function showScreen(screenId) {
 
     document.querySelectorAll(".screen").forEach(screen => {
@@ -9,23 +1354,23 @@ function showScreen(screenId) {
 }
 
 let monthlyExpenses = JSON.parse(
-    localStorage.getItem("monthlyExpenses") || "[]"
+    buckUpStorage.getItem("monthlyExpenses") || "[]"
 );
 
 let monthlyExpenseHistory = JSON.parse(
-    localStorage.getItem("monthlyExpenseHistory") || "{}"
+    buckUpStorage.getItem("monthlyExpenseHistory") || "{}"
 );
 
 let yearlyExpenses = JSON.parse(
-    localStorage.getItem("yearlyExpenses") || "[]"
+    buckUpStorage.getItem("yearlyExpenses") || "[]"
 );
 
 let yearlyExpenseHistory = JSON.parse(
-    localStorage.getItem("yearlyExpenseHistory") || "{}"
+    buckUpStorage.getItem("yearlyExpenseHistory") || "{}"
 );
 
 let lastProcessedExpenseYear =
-    localStorage.getItem("lastProcessedExpenseYear");
+    buckUpStorage.getItem("lastProcessedExpenseYear");
 
 let selectedYearlyExpenseIndex = null;
 
@@ -40,25 +1385,25 @@ const MAX_YEARLY_EXPENSES = 20;
 ======================================== */
 
 let otpAllowanceSettings = JSON.parse(
-    localStorage.getItem("otpAllowanceSettings") ||
+    buckUpStorage.getItem("otpAllowanceSettings") ||
     '{"regularAllowance":null,"lastProcessedMonth":null}'
 );
 
 let otpAllowanceHistory = JSON.parse(
-    localStorage.getItem("otpAllowanceHistory") || "{}"
+    buckUpStorage.getItem("otpAllowanceHistory") || "{}"
 );
 
 let otpPurchases = JSON.parse(
-    localStorage.getItem("otpPurchases") || "[]"
+    buckUpStorage.getItem("otpPurchases") || "[]"
 );
 
 let lastProcessedExpenseMonth =
-    localStorage.getItem("lastProcessedExpenseMonth");
+    buckUpStorage.getItem("lastProcessedExpenseMonth");
 
 // Daily Expenses V2
 
 let dailyCategories = JSON.parse(
-    localStorage.getItem("dailyCategories") || "[]"
+    buckUpStorage.getItem("dailyCategories") || "[]"
 );
 
 /* ========================================
@@ -72,11 +1417,11 @@ const QUICK_PURCHASE_STORAGE_KEY = "quickPurchases";
 let quickPurchases = [];
 
 let dailyActivity = JSON.parse(
-    localStorage.getItem("dailyActivity") || "{}"
+    buckUpStorage.getItem("dailyActivity") || "{}"
 );
 
 let dailyAllowanceHistory = JSON.parse(
-    localStorage.getItem("dailyAllowanceHistory") || "{}"
+    buckUpStorage.getItem("dailyAllowanceHistory") || "{}"
 );
 
 let selectedDailyCategoryId = null;
@@ -120,11 +1465,11 @@ let calendarYearlyOTPRecordsExpanded = false;
 let selectedCalendarYear = null;
 
 let dailyCategoryHistory = JSON.parse(
-    localStorage.getItem("dailyCategoryHistory") || "{}"
+    buckUpStorage.getItem("dailyCategoryHistory") || "{}"
 );
 
 let lastProcessedAllowanceMonth =
-    localStorage.getItem("lastProcessedAllowanceMonth");
+    buckUpStorage.getItem("lastProcessedAllowanceMonth");
 
 const MAX_DAILY_CATEGORIES = 20;
 
@@ -279,7 +1624,7 @@ function getLocalDateKey(date = getAppDate()) {
 
 function saveMonthlyExpenses() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "monthlyExpenses",
         JSON.stringify(monthlyExpenses)
     );
@@ -288,7 +1633,7 @@ function saveMonthlyExpenses() {
 
 function saveMonthlyExpenseHistory() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "monthlyExpenseHistory",
         JSON.stringify(monthlyExpenseHistory)
     );
@@ -400,7 +1745,7 @@ function processMonthlyExpenseTransition() {
     saveMonthlyExpenseHistory();
 
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "lastProcessedExpenseMonth",
         lastProcessedExpenseMonth
     );
@@ -1687,7 +3032,7 @@ if (deletedExpenseTotal > 0) {
 
 function saveDailyCategories() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "dailyCategories",
         JSON.stringify(dailyCategories)
     );
@@ -1696,7 +3041,7 @@ function saveDailyCategories() {
 
 function saveDailyActivity() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "dailyActivity",
         JSON.stringify(dailyActivity)
     );
@@ -1705,7 +3050,7 @@ function saveDailyActivity() {
 
 function saveDailyAllowanceHistory() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "dailyAllowanceHistory",
         JSON.stringify(dailyAllowanceHistory)
     );
@@ -4100,7 +5445,7 @@ function processDailyMonthlyTransition() {
 
     saveDailyAllowanceHistory();
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "lastProcessedAllowanceMonth",
         lastProcessedAllowanceMonth
     );
@@ -4421,7 +5766,7 @@ function updateGlobalCalendarButton() {
 
 function saveDailyCategoryHistory() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "dailyCategoryHistory",
         JSON.stringify(dailyCategoryHistory)
     );
@@ -4986,7 +6331,7 @@ function devResetDailyHistory() {
 
     lastProcessedAllowanceMonth = currentMonth;
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "lastProcessedAllowanceMonth",
         currentMonth
     );
@@ -9361,7 +10706,7 @@ if (expense.isScheduled) {
 
 function saveYearlyExpenses() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "yearlyExpenses",
         JSON.stringify(yearlyExpenses)
     );
@@ -9371,7 +10716,7 @@ function saveYearlyExpenses() {
 
 function saveYearlyExpenseHistory() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "yearlyExpenseHistory",
         JSON.stringify(yearlyExpenseHistory)
     );
@@ -9456,7 +10801,7 @@ function processYearlyExpenseTransition() {
 
     saveYearlyExpenseHistory();
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "lastProcessedExpenseYear",
         lastProcessedExpenseYear
     );
@@ -10969,7 +12314,7 @@ if (!hasOTPAllowance()) {
 
 function saveOTPAllowanceSettings() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "otpAllowanceSettings",
         JSON.stringify(otpAllowanceSettings)
     );
@@ -10979,7 +12324,7 @@ function saveOTPAllowanceSettings() {
 
 function saveOTPAllowanceHistory() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "otpAllowanceHistory",
         JSON.stringify(otpAllowanceHistory)
     );
@@ -10989,7 +12334,7 @@ function saveOTPAllowanceHistory() {
 
 function saveOTPPurchases() {
 
-    localStorage.setItem(
+    buckUpStorage.setItem(
         "otpPurchases",
         JSON.stringify(otpPurchases)
     );
@@ -15437,6 +16782,147 @@ function closeSettingsScreen() {
 
 }
 
+let accountReturnScreen = "homeScreen";
+
+function openAccountScreen() {
+
+    const activeScreen =
+        document.querySelector(".screen.active");
+
+    if (activeScreen && activeScreen.id !== "accountScreen") {
+
+        accountReturnScreen = activeScreen.id;
+
+    }
+
+    closeGlobalMenu();
+
+    showScreen("accountScreen");
+
+    refreshBuckUpAccountScreen();
+
+}
+
+function closeAccountScreen() {
+
+    const returnScreen =
+        document.getElementById(accountReturnScreen);
+
+    showScreen(
+        returnScreen ? accountReturnScreen : "homeScreen"
+    );
+
+}
+
+async function refreshBuckUpAccountScreen() {
+
+    const status = document.getElementById("accountStatus");
+    const email = document.getElementById("accountEmail");
+
+    const signOutContainer =
+    document.getElementById("accountSignOutContainer");
+
+signOutContainer.hidden = true;
+
+const passwordContainer =
+    document.getElementById("accountPasswordContainer");
+
+passwordContainer.hidden = true;
+
+const signInContainer =
+    document.getElementById("accountSignInContainer");
+
+signInContainer.hidden = true;
+
+const syncContainer =
+    document.getElementById("accountSyncContainer");
+
+syncContainer.hidden = true;
+
+document.getElementById("accountGuestImportContainer").hidden = true;
+
+    status.textContent = "Checking account...";
+    email.textContent = "";
+
+    if (!buckUpSupabase) {
+
+        status.textContent = "Account service unavailable.";
+        return;
+
+    }
+
+    try {
+
+        const { data: sessionData, error: sessionError } =
+            await buckUpSupabase.auth.getSession();
+
+        if (sessionError) throw sessionError;
+
+        if (!sessionData.session) {
+
+    status.textContent = "Not signed in";
+
+    signInContainer.hidden = false;
+
+return;
+
+}
+
+        const { data, error } =
+            await buckUpSupabase.auth.getUser();
+
+        if (error) throw error;
+
+        status.textContent = "Signed in";
+        email.textContent = data.user.email || "";
+
+        signOutContainer.hidden = false;
+
+passwordContainer.hidden = false;
+
+syncContainer.hidden = false;
+
+
+
+updateBuckUpSyncDisplay();
+updateBuckUpGuestImportDisplay();
+
+    } catch (error) {
+
+        status.textContent = "Unable to verify account.";
+        email.textContent = "";
+
+    }
+
+}
+
+async function signOutBuckUpAccount() {
+
+    const confirmed = confirm(
+        "Are you sure you want to sign out?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+        const { error } =
+            await buckUpSupabase.auth.signOut({
+                scope: "local"
+            });
+
+        if (error) throw error;
+
+        await refreshBuckUpAccountScreen();
+
+    } catch (error) {
+
+        alert("Unable to sign out. Please try again.");
+
+    }
+
+}
+
 /* ========================================
    APP PREFERENCES
 ======================================== */
@@ -15462,7 +16948,7 @@ function loadAppPreferences() {
     try {
 
         const savedPreferences =
-            localStorage.getItem("appPreferences");
+            buckUpStorage.getItem("appPreferences");
 
         if (!savedPreferences) {
             return;
@@ -15507,7 +16993,7 @@ function saveAppPreferences() {
 
     try {
 
-        localStorage.setItem(
+        buckUpStorage.setItem(
             "appPreferences",
             JSON.stringify(appPreferences)
         );
@@ -16514,242 +18000,252 @@ function validateQuickPurchases(shortcuts) {
 
 /* Load shortcuts */
 
-function loadQuickPurchases() {
-
-    try {
-
-        const stored = JSON.parse(
-            localStorage.getItem(
-                QUICK_PURCHASE_STORAGE_KEY
-            ) || "[]"
-        );
-
-        quickPurchases =
-            validateQuickPurchases(stored);
-
-    } catch (error) {
-
-        console.error(
-            "Unable to load Quick Purchases:",
-            error
-        );
-
-        quickPurchases = [];
-
-    }
-
+// Preserve the original flat shape until a category configuration is edited.
+function isCategoryQuickPurchaseConfig(shortcuts) {
+    return Array.isArray(shortcuts) && shortcuts.some(item =>
+        item && Object.prototype.hasOwnProperty.call(item, "options")
+    );
 }
 
+function cleanQuickPurchaseWheelEntries(entries, idKey, allowedIds) {
+    if (!Array.isArray(entries)) return [];
+    const ids = new Set(), icons = new Set(), positions = new Set();
+    const result = [];
+    for (const entry of entries) {
+        if (result.length >= MAX_QUICK_PURCHASES) break;
+        if (!entry || !allowedIds.has(entry[idKey]) ||
+            typeof entry.iconId !== "string" || !entry.iconId.trim() ||
+            !Number.isInteger(entry.position) || entry.position < 1 ||
+            entry.position > MAX_QUICK_PURCHASES || ids.has(entry[idKey]) ||
+            icons.has(entry.iconId.trim()) || positions.has(entry.position)) continue;
+        ids.add(entry[idKey]);
+        icons.add(entry.iconId.trim());
+        positions.add(entry.position);
+        result.push({ ...entry, iconId: entry.iconId.trim() });
+    }
+    return result.sort((a, b) => a.position - b.position);
+}
 
-/* Save shortcuts */
+function validateCategoryQuickPurchases(shortcuts) {
+    const categories = new Map(dailyCategories.map(category => [category.id, category]));
+    return cleanQuickPurchaseWheelEntries(
+        Array.isArray(shortcuts) ? shortcuts.filter(item => Array.isArray(item?.options)) : [],
+        "categoryId", new Set(categories.keys())
+    ).map(shortcut => ({
+        categoryId: shortcut.categoryId,
+        iconId: shortcut.iconId,
+        position: shortcut.position,
+        options: cleanQuickPurchaseWheelEntries(
+            shortcut.options, "optionId",
+            new Set(categories.get(shortcut.categoryId).purchaseOptions.map(option => option.id))
+        ).map(option => ({
+            optionId: option.optionId, iconId: option.iconId, position: option.position
+        }))
+    }));
+}
+
+function validateStoredQuickPurchases(shortcuts) {
+    return isCategoryQuickPurchaseConfig(shortcuts)
+        ? validateCategoryQuickPurchases(shortcuts)
+        : validateQuickPurchases(shortcuts);
+}
+
+function loadQuickPurchases() {
+    try {
+        const stored = JSON.parse(buckUpStorage.getItem(QUICK_PURCHASE_STORAGE_KEY) || "[]");
+        quickPurchases = validateStoredQuickPurchases(stored);
+    } catch (error) {
+        console.error("Unable to load Quick Purchases:", error);
+        quickPurchases = [];
+    }
+}
 
 function saveQuickPurchases(shortcuts = quickPurchases) {
-
-    const validated =
-        validateQuickPurchases(shortcuts);
-
+    const validated = validateStoredQuickPurchases(shortcuts);
     try {
-
-        localStorage.setItem(
-            QUICK_PURCHASE_STORAGE_KEY,
-            JSON.stringify(validated)
-        );
-
+        buckUpStorage.setItem(QUICK_PURCHASE_STORAGE_KEY, JSON.stringify(validated));
         quickPurchases = validated;
-
         return true;
-
     } catch (error) {
-
-        console.error(
-            "Unable to save Quick Purchases:",
-            error
-        );
-
+        console.error("Unable to save Quick Purchases:", error);
         return false;
-
     }
-
 }
-
-
-/* Retrieve valid shortcuts */
 
 function getQuickPurchases() {
-
-    return validateQuickPurchases(quickPurchases);
-
+    return validateStoredQuickPurchases(quickPurchases);
 }
 
+function getQuickPurchaseCategoryConfig() {
+    const stored = getQuickPurchases();
+    return isCategoryQuickPurchaseConfig(stored)
+        ? stored
+        : convertLegacyQuickPurchaseCategories(stored);
+}
 
-/* Find an existing shortcut */
+function getQuickPurchaseCategory(categoryId) {
+    return getQuickPurchaseCategoryConfig().find(item => item.categoryId === categoryId) || null;
+}
 
 function getQuickPurchase(categoryId, optionId) {
-
-    return getQuickPurchases().find(
-
-        shortcut =>
-            shortcut.categoryId === categoryId &&
-            shortcut.optionId === optionId
-
-    ) || null;
-
+    const option = getQuickPurchaseCategory(categoryId)?.options.find(item => item.optionId === optionId);
+    return option ? { ...option, categoryId } : null;
 }
 
-
-/* Check icon availability */
-
-function isQuickPurchaseIconAvailable(
-    iconId,
-    categoryId = null,
-    optionId = null
-) {
-
-    if (
-        typeof iconId !== "string" ||
-        !iconId.trim()
-    ) {
-        return false;
-    }
-
-    return !getQuickPurchases().some(shortcut =>
-
-        shortcut.iconId === iconId.trim() &&
-
-        !(
-            shortcut.categoryId === categoryId &&
-            shortcut.optionId === optionId
-        )
-
+function isQuickPurchaseIconAvailable(iconId, categoryId, optionId = null) {
+    if (typeof iconId !== "string" || !iconId.trim()) return false;
+    return !getQuickPurchaseCategory(categoryId)?.options.some(
+        shortcut => shortcut.iconId === iconId.trim() && shortcut.optionId !== optionId
     );
-
 }
 
+function isQuickPurchaseCategoryIconAvailable(iconId, categoryId) {
+    return typeof iconId === "string" && !!iconId.trim() &&
+        !getQuickPurchaseCategoryConfig().some(item =>
+            item.iconId === iconId.trim() && item.categoryId !== categoryId);
+}
 
-/* Add or update a shortcut */
+function firstFreeQuickPurchasePosition(items) {
+    for (let position = 1; position <= MAX_QUICK_PURCHASES; position++) {
+        if (!items.some(item => item.position === position)) return position;
+    }
+    return null;
+}
+
+function setQuickPurchaseCategory(categoryId, iconId) {
+    if (!dailyCategories.some(item => item.id === categoryId) ||
+        !QUICK_PURCHASE_ICONS.some(icon => icon.id === iconId) ||
+        !isQuickPurchaseCategoryIconAvailable(iconId, categoryId)) return false;
+    const config = getQuickPurchaseCategoryConfig();
+    const existing = config.find(item => item.categoryId === categoryId);
+    if (existing) {
+        existing.iconId = iconId;
+    } else {
+        const position = firstFreeQuickPurchasePosition(config);
+        if (position === null) return false;
+        config.push({ categoryId, iconId, position, options: [] });
+    }
+    return saveQuickPurchases(config);
+}
+
+function removeQuickPurchaseCategory(categoryId) {
+    return saveQuickPurchases(getQuickPurchaseCategoryConfig().filter(item => item.categoryId !== categoryId));
+}
 
 function setQuickPurchase(categoryId, optionId, iconId) {
-
-    if (
-        typeof iconId !== "string" ||
-        !iconId.trim()
-    ) return false;
-
-    iconId = iconId.trim();
-
-    const shortcut = {
-
-        categoryId,
-        optionId,
-        iconId
-
-    };
-
-    if (!resolveQuickPurchase(shortcut)) return false;
-
-    if (
-        !isQuickPurchaseIconAvailable(
-            iconId,
-            categoryId,
-            optionId
-        )
-    ) return false;
-
-    const updatedShortcuts = getQuickPurchases();
-
-    const existingIndex = updatedShortcuts.findIndex(item =>
-
-        item.categoryId === categoryId &&
-        item.optionId === optionId
-
-    );
-
-    if (existingIndex !== -1) {
-
-        shortcut.position =
-            updatedShortcuts[existingIndex].position;
-
-        updatedShortcuts[existingIndex] = shortcut;
-
+    if (!resolveQuickPurchase({ categoryId, optionId }) ||
+        !QUICK_PURCHASE_ICONS.some(icon => icon.id === iconId) ||
+        !isQuickPurchaseIconAvailable(iconId, categoryId, optionId)) return false;
+    const config = getQuickPurchaseCategoryConfig();
+    const category = config.find(item => item.categoryId === categoryId);
+    if (!category) return false;
+    const existing = category.options.find(item => item.optionId === optionId);
+    if (existing) {
+        existing.iconId = iconId;
     } else {
+        const position = firstFreeQuickPurchasePosition(category.options);
+        if (position === null) return false;
+        category.options.push({ optionId, iconId, position });
+    }
+    return saveQuickPurchases(config);
+}
 
-        if (
-            updatedShortcuts.length >= MAX_QUICK_PURCHASES
-        ) return false;
+function removeQuickPurchase(categoryId, optionId) {
+    const config = getQuickPurchaseCategoryConfig();
+    const category = config.find(item => item.categoryId === categoryId);
+    if (!category) return false;
+    category.options = category.options.filter(item => item.optionId !== optionId);
+    return saveQuickPurchases(config);
+}
 
-        const usedPositions = new Set(
+function convertLegacyQuickPurchaseCategories(shortcuts) {
 
-            updatedShortcuts.map(item => item.position)
+    const categories = [];
 
+    for (const shortcut of shortcuts) {
+
+        let category = categories.find(
+            item => item.categoryId === shortcut.categoryId
         );
 
-        for (
-            let position = 1;
-            position <= MAX_QUICK_PURCHASES;
-            position++
-        ) {
+        if (!category) {
 
-            if (!usedPositions.has(position)) {
+            category = {
+                categoryId: shortcut.categoryId,
+                iconId: shortcut.iconId,
+                position: shortcut.position,
+                options: []
+            };
 
-                shortcut.position = position;
-
-                break;
-
-            }
+            categories.push(category);
 
         }
 
-        updatedShortcuts.push(shortcut);
+        category.options.push({
+
+            optionId: shortcut.optionId,
+            iconId: shortcut.iconId,
+            position: category.options.length + 1
+
+        });
 
     }
 
-    return saveQuickPurchases(updatedShortcuts);
-
-}
-
-
-/* Remove a shortcut */
-
-function removeQuickPurchase(categoryId, optionId) {
-
-    const updatedShortcuts =
-        getQuickPurchases().filter(
-
-            shortcut => !(
-                shortcut.categoryId === categoryId &&
-                shortcut.optionId === optionId
-            )
-
-        );
-
-    return saveQuickPurchases(updatedShortcuts);
+    return categories;
 
 }
 
 
 /* Retrieve current purchase information */
 
-function getQuickPurchaseDetails() {
+function getQuickPurchaseCategoryDetails() {
 
-    return getQuickPurchases().map(shortcut => {
+    const shortcuts = getQuickPurchaseCategoryConfig();
 
-        const resolved = resolveQuickPurchase(shortcut);
+    return shortcuts.map(shortcut => {
+
+        const category = dailyCategories.find(
+            item => item.id === shortcut.categoryId
+        );
+
+        if (!category) return null;
 
         return {
 
-            categoryId: shortcut.categoryId,
-            optionId: shortcut.optionId,
+            categoryId: category.id,
+            categoryName: category.name,
             iconId: shortcut.iconId,
             position: shortcut.position,
 
-            categoryName: resolved.category.name,
-            name: resolved.option.name,
-            price: resolved.option.price
+            options: shortcut.options.map(item => {
+
+                const option = category.purchaseOptions.find(
+                    purchase => purchase.id === item.optionId
+                );
+
+                if (!option) return null;
+
+                return {
+                    categoryId: category.id,
+                    optionId: option.id,
+                    iconId: item.iconId,
+                    position: item.position,
+                    name: option.name,
+                    price: option.price
+                };
+
+            }).filter(Boolean)
 
         };
 
-    });
+    }).filter(Boolean);
 
+}
+
+function getQuickPurchaseDetails() {
+    return getQuickPurchaseCategoryDetails().flatMap(category =>
+        category.options.map(option => ({ ...option, categoryName: category.categoryName }))
+    );
 }
 
 /* ========================================
@@ -16797,1365 +18293,436 @@ const QUICK_PURCHASE_ICONS = [
 ======================================== */
 
 function updateQuickPurchaseConfig() {
-
     const category = getSelectedDailyCategory();
-
     const option = getSelectedPurchaseOption();
-
     if (!category || !option) return;
-
-
-    const shortcuts = getQuickPurchases();
-
-    const shortcut = getQuickPurchase(
-        category.id,
-        option.id
-    );
-
-    const count = shortcuts.length;
-
-    const configureButton = document.getElementById(
-        "configureQuickPurchaseButton"
-    );
-
-    const removeButton = document.getElementById(
-        "removeQuickPurchaseButton"
-    );
-
-    const status = document.getElementById(
-        "quickPurchaseConfigStatus"
-    );
-
-
-    document.getElementById(
-        "quickPurchaseConfigCount"
-    ).textContent = `${count}/${MAX_QUICK_PURCHASES} shortcuts used`;
-
-
-    document.getElementById(
-        "quickPurchaseIconPicker"
-    ).hidden = true;
-
-
-    document.getElementById(
-        "quickPurchaseConfigMessage"
-    ).textContent = "";
-
-
-    status.classList.toggle(
-        "quickPurchaseEnabled",
-        Boolean(shortcut)
-    );
-
-
-    if (shortcut) {
-
-        const icon = QUICK_PURCHASE_ICONS.find(
-            item => item.id === shortcut.iconId
-        );
-
-        status.textContent =
-            `${icon?.symbol || "⚡"} Quick Purchase enabled`;
-
-        configureButton.textContent = "Change Icon";
-
-        configureButton.disabled = false;
-
-        removeButton.hidden = false;
-
+    const configured = getQuickPurchaseCategory(category.id);
+    const shortcut = getQuickPurchase(category.id, option.id);
+    const button = document.getElementById("configureQuickPurchaseButton");
+    const removeButton = document.getElementById("removeQuickPurchaseButton");
+    const status = document.getElementById("quickPurchaseConfigStatus");
+    document.getElementById("quickPurchaseConfigCount").textContent =
+        `${configured?.options.length || 0}/${MAX_QUICK_PURCHASES} category shortcuts used`;
+    document.getElementById("quickPurchaseIconPicker").hidden = true;
+    document.getElementById("quickPurchaseConfigMessage").textContent = "";
+    status.classList.toggle("quickPurchaseEnabled", Boolean(shortcut));
+    removeButton.hidden = !shortcut;
+    if (!configured) {
+        status.textContent = "Add this category to Quick Purchases first.";
+        button.textContent = "Manage Quick Purchase Categories";
+        button.disabled = false;
+    } else if (shortcut) {
+        status.textContent = `${quickPurchaseIconSymbol(shortcut.iconId)} Quick Purchase enabled`;
+        button.textContent = "Change Icon";
+        button.disabled = false;
     } else {
-
-        status.textContent =
-            "Not configured as a Quick Purchase.";
-
-        configureButton.textContent =
-            count >= MAX_QUICK_PURCHASES
-                ? "Shortcut Limit Reached"
-                : "Add to Quick Purchases";
-
-        configureButton.disabled =
-            count >= MAX_QUICK_PURCHASES;
-
-        removeButton.hidden = true;
-
+        status.textContent = "Not configured as a Quick Purchase.";
+        button.disabled = configured.options.length >= MAX_QUICK_PURCHASES;
+        button.textContent = button.disabled ? "Category Shortcut Limit Reached" : "Add to Quick Purchases";
     }
-
 }
 
+function quickPurchaseIconSymbol(iconId) {
+    return QUICK_PURCHASE_ICONS.find(icon => icon.id === iconId)?.symbol || "⚡";
+}
+
+function renderQuickPurchaseIconChoices(gridId, entries, selectedId, choose) {
+    const grid = document.getElementById(gridId);
+    grid.replaceChildren();
+    QUICK_PURCHASE_ICONS.forEach(icon => {
+        const owner = entries.find(entry => entry.iconId === icon.id);
+        const selected = selectedId === icon.id;
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "quickPurchaseIconChoice";
+        button.classList.toggle("selectedIcon", selected);
+        button.disabled = Boolean(owner && !selected);
+        const symbol = document.createElement("span");
+        symbol.textContent = icon.symbol;
+        const label = document.createElement("small");
+        label.textContent = owner && !selected ? owner.name : icon.name;
+        button.append(symbol, label);
+        button.setAttribute("aria-label", button.disabled ? `${icon.name}, used by ${owner.name}` : `Select ${icon.name}`);
+        button.addEventListener("click", () => choose(icon.id));
+        grid.appendChild(button);
+    });
+}
 
 function toggleQuickPurchaseIconPicker() {
-
-    const picker = document.getElementById(
-        "quickPurchaseIconPicker"
-    );
-
-    if (!picker.hidden) {
-
-        picker.hidden = true;
-
+    const category = getSelectedDailyCategory();
+    if (!category) return;
+    if (!getQuickPurchaseCategory(category.id)) {
+        openQuickPurchaseManagementScreen();
         return;
-
     }
-
+    const picker = document.getElementById("quickPurchaseIconPicker");
+    if (!picker.hidden) {
+        picker.hidden = true;
+        return;
+    }
     renderQuickPurchaseIconPicker();
-
     picker.hidden = false;
-
 }
-
 
 function renderQuickPurchaseIconPicker() {
-
     const category = getSelectedDailyCategory();
-
     const option = getSelectedPurchaseOption();
-
     if (!category || !option) return;
-
-
-    const grid = document.getElementById(
-        "quickPurchaseIconGrid"
-    );
-
-    grid.replaceChildren();
-
-
-    const shortcuts = getQuickPurchaseDetails();
-
-    const currentShortcut = getQuickPurchase(
-        category.id,
-        option.id
-    );
-
-
-    QUICK_PURCHASE_ICONS.forEach(icon => {
-
-        const available =
-            isQuickPurchaseIconAvailable(
-                icon.id,
-                category.id,
-                option.id
-            );
-
-        const owner = shortcuts.find(
-            shortcut => shortcut.iconId === icon.id
-        );
-
-
-        const button = document.createElement("button");
-
-        button.type = "button";
-
-        button.className = "quickPurchaseIconChoice";
-
-        button.disabled = !available;
-
-
-        if (currentShortcut?.iconId === icon.id) {
-
-            button.classList.add("selectedIcon");
-
-        }
-
-
-        const symbol = document.createElement("span");
-
-        symbol.textContent = icon.symbol;
-
-
-        const label = document.createElement("small");
-
-        label.textContent = !available && owner
-            ? owner.name
-            : icon.name;
-
-
-        button.append(symbol, label);
-
-
-        button.setAttribute(
-            "aria-label",
-            !available && owner
-                ? `${icon.name}, used by ${owner.name}`
-                : `Select ${icon.name}`
-        );
-
-
-        button.addEventListener("click", () => {
-
-            assignSelectedQuickPurchaseIcon(icon.id);
-
-        });
-
-
-        grid.appendChild(button);
-
-    });
-
+    const details = getQuickPurchaseCategoryDetails().find(item => item.categoryId === category.id);
+    if (!details) return;
+    renderQuickPurchaseIconChoices("quickPurchaseIconGrid", details.options,
+        getQuickPurchase(category.id, option.id)?.iconId, assignSelectedQuickPurchaseIcon);
 }
-
 
 function assignSelectedQuickPurchaseIcon(iconId) {
-
     const category = getSelectedDailyCategory();
-
     const option = getSelectedPurchaseOption();
-
     if (!category || !option) return;
-
-
-    if (!QUICK_PURCHASE_ICONS.some(
-        icon => icon.id === iconId
-    )) {
-
+    if (!setQuickPurchase(category.id, option.id, iconId)) {
+        document.getElementById("quickPurchaseConfigMessage").textContent = "Unable to save shortcut.";
         return;
-
     }
-
-
-    const saved = setQuickPurchase(
-        category.id,
-        option.id,
-        iconId
-    );
-
-
-    if (!saved) {
-
-        document.getElementById(
-            "quickPurchaseConfigMessage"
-        ).textContent =
-            "Unable to save shortcut. Please try another icon.";
-
-        return;
-
-    }
-
-
     updateQuickPurchaseConfig();
-
 }
-
 
 function removeSelectedQuickPurchase() {
-
     const category = getSelectedDailyCategory();
-
     const option = getSelectedPurchaseOption();
-
     if (!category || !option) return;
-
-
-    const removed = removeQuickPurchase(
-        category.id,
-        option.id
-    );
-
-
-    if (!removed) {
-
-        document.getElementById(
-            "quickPurchaseConfigMessage"
-        ).textContent =
-            "Unable to remove shortcut. Please try again.";
-
+    if (!removeQuickPurchase(category.id, option.id)) {
+        document.getElementById("quickPurchaseConfigMessage").textContent = "Unable to remove shortcut.";
         return;
-
     }
-
-
     updateQuickPurchaseConfig();
-
 }
-
-/* ========================================
-   QUICK PURCHASE MANAGEMENT SCREEN
-======================================== */
 
 let quickPurchaseReturnScreen = "homeScreen";
-
-
-function openQuickPurchaseManagementScreen() {
-
-    const activeScreen =
-        document.querySelector(".screen.active");
-
-    if (
-        activeScreen &&
-        activeScreen.id !== "quickPurchaseManagementScreen"
-    ) {
-
-        quickPurchaseReturnScreen = activeScreen.id;
-
-    }
-
-    closeGlobalMenu();
-
-    renderQuickPurchaseManagement();
-
-    showScreen("quickPurchaseManagementScreen");
-
-}
-
-
-function closeQuickPurchaseManagementScreen() {
-
-    const returnScreen = document.getElementById(
-        quickPurchaseReturnScreen
-    );
-
-    showScreen(
-        returnScreen
-            ? quickPurchaseReturnScreen
-            : "homeScreen"
-    );
-
-}
-
-
-function renderQuickPurchaseManagement() {
-
-    const shortcuts = getQuickPurchaseDetails();
-
-    const list = document.getElementById(
-        "quickPurchaseManagementList"
-    );
-
-    const count = document.getElementById(
-        "quickPurchaseManagementCount"
-    );
-
-    const emptyMessage = document.getElementById(
-        "quickPurchaseEmptyMessage"
-    );
-
-
-    list.replaceChildren();
-
-
-    count.textContent =
-        `${shortcuts.length}/${MAX_QUICK_PURCHASES} shortcuts configured`;
-
-
-    count.classList.toggle(
-
-        "limitReached",
-
-        shortcuts.length >= MAX_QUICK_PURCHASES
-
-    );
-
-
-    emptyMessage.hidden = shortcuts.length !== 0;
-
-    const limitReached =
-    shortcuts.length >= MAX_QUICK_PURCHASES;
-
-document.getElementById(
-    "addQuickPurchaseButton"
-).disabled = limitReached;
-
-document.getElementById(
-    "quickPurchaseAddLimitMessage"
-).textContent = limitReached
-
-    ? "Maximum of eight Quick Purchases reached."
-
-    : "";
-
-
-    shortcuts.forEach(shortcut => {
-
-        const icon = QUICK_PURCHASE_ICONS.find(
-            item => item.id === shortcut.iconId
-        );
-
-
-        const row = document.createElement("div");
-
-        row.className =
-    "quickPurchaseManagementRow reorderableExpenseRow";
-
-        row.dataset.categoryId = shortcut.categoryId;
-
-        row.dataset.optionId = shortcut.optionId;
-
-        const positionElement = document.createElement("div");
-
-positionElement.className = "quickPurchasePosition";
-
-positionElement.textContent = shortcut.position;
-
-positionElement.title = `Wheel position ${shortcut.position}`;
-
-positionElement.setAttribute(
-    "aria-label",
-    `Wheel position ${shortcut.position}`
-);
-
-
-        const iconElement = document.createElement("div");
-
-        iconElement.className = "quickPurchaseManagementIcon";
-
-        iconElement.textContent = icon?.symbol || "⚡";
-
-
-        const info = document.createElement("div");
-
-        info.className = "quickPurchaseManagementInfo";
-
-
-        const name = document.createElement("div");
-
-        name.className = "quickPurchaseManagementName";
-
-        name.textContent = shortcut.name;
-
-
-        const category = document.createElement("div");
-
-        category.className = "quickPurchaseManagementCategory";
-
-        category.textContent = shortcut.categoryName;
-
-
-        const price = document.createElement("div");
-
-        price.className = "quickPurchaseManagementPrice";
-
-        price.textContent = formatCurrency(shortcut.price);
-
-
-        info.append(name, category, price);
-
-
-// Shortcut settings button
-
-const settingsButton = document.createElement("button");
-
-settingsButton.type = "button";
-
-settingsButton.className =
-    "quickPurchaseManagementSettings";
-
-settingsButton.textContent = "⚙";
-
-settingsButton.setAttribute(
-    "aria-label",
-    `Manage ${shortcut.name} shortcut`
-);
-
-settingsButton.addEventListener("click", () => {
-
-    openQuickPurchaseEditScreen(
-        shortcut.categoryId,
-        shortcut.optionId
-    );
-
-});
-
-
-// Quick Purchase drag handle
-
-const dragHandle = createExpenseDragHandle();
-
-dragHandle.setAttribute(
-    "aria-label",
-    `Drag to reorder ${shortcut.name} shortcut`
-);
-
-dragHandle.disabled = shortcuts.length < 2;
-
-
-row.append(
-    positionElement,
-    iconElement,
-    info,
-    settingsButton,
-    dragHandle
-);
-
-    list.appendChild(row);
-
-    });
-
-
-    initializeExpenseReordering(
-
-        list,
-
-        reorderQuickPurchases
-
-    );
-
-}
-
-/* ========================================
-   QUICK PURCHASE SHORTCUT SETTINGS
-======================================== */
-
-let selectedManagedQuickPurchase = null;
-
-
-function openQuickPurchaseEditScreen(categoryId, optionId) {
-
-    const shortcut = getQuickPurchase(
-        categoryId,
-        optionId
-    );
-
-    if (!shortcut) return;
-
-
-    selectedManagedQuickPurchase = {
-
-        categoryId,
-
-        optionId
-
-    };
-
-
-    updateQuickPurchaseEditScreen();
-
-    showScreen("quickPurchaseEditScreen");
-
-}
-
-
-function getSelectedManagedQuickPurchase() {
-
-    if (!selectedManagedQuickPurchase) {
-        return null;
-    }
-
-    return getQuickPurchase(
-
-        selectedManagedQuickPurchase.categoryId,
-
-        selectedManagedQuickPurchase.optionId
-
-    );
-
-}
-
-
-function updateQuickPurchaseEditScreen() {
-
-    const shortcut =
-        getSelectedManagedQuickPurchase();
-
-    if (!shortcut) {
-
-        closeQuickPurchaseEditScreen();
-
-        return;
-
-    }
-
-
-    const resolved =
-        resolveQuickPurchase(shortcut);
-
-    const icon = QUICK_PURCHASE_ICONS.find(
-        item => item.id === shortcut.iconId
-    );
-
-
-    document.getElementById(
-        "quickPurchaseEditName"
-    ).textContent = resolved.option.name;
-
-
-    document.getElementById(
-        "quickPurchaseEditCategory"
-    ).textContent = resolved.category.name;
-
-
-    document.getElementById(
-        "quickPurchaseEditIcon"
-    ).textContent = icon?.symbol || "⚡";
-
-
-    document.getElementById(
-        "quickPurchaseEditPrice"
-    ).textContent = formatCurrency(
-        resolved.option.price
-    );
-
-
-    document.getElementById(
-        "quickPurchaseEditIconPicker"
-    ).hidden = true;
-
-
-    document.getElementById(
-        "quickPurchaseEditMessage"
-    ).textContent = "";
-
-}
-
-
-function closeQuickPurchaseEditScreen() {
-
-    selectedManagedQuickPurchase = null;
-
-    renderQuickPurchaseManagement();
-
-    showScreen("quickPurchaseManagementScreen");
-
-}
-
-
-function toggleQuickPurchaseEditIconPicker() {
-
-    const picker = document.getElementById(
-        "quickPurchaseEditIconPicker"
-    );
-
-    if (!picker.hidden) {
-
-        picker.hidden = true;
-
-        return;
-
-    }
-
-    if (!getSelectedManagedQuickPurchase()) {
-        return;
-    }
-
-    renderQuickPurchaseEditIconPicker();
-
-    picker.hidden = false;
-
-}
-
-
-function renderQuickPurchaseEditIconPicker() {
-
-    const shortcut =
-        getSelectedManagedQuickPurchase();
-
-    if (!shortcut) return;
-
-
-    const grid = document.getElementById(
-        "quickPurchaseEditIconGrid"
-    );
-
-    grid.replaceChildren();
-
-
-    const shortcuts = getQuickPurchaseDetails();
-
-
-    QUICK_PURCHASE_ICONS.forEach(icon => {
-
-        const available =
-            isQuickPurchaseIconAvailable(
-
-                icon.id,
-
-                shortcut.categoryId,
-
-                shortcut.optionId
-
-            );
-
-
-        const owner = shortcuts.find(
-            item => item.iconId === icon.id
-        );
-
-
-        const button = document.createElement("button");
-
-        button.type = "button";
-
-        button.className = "quickPurchaseIconChoice";
-
-        button.disabled = !available;
-
-
-        if (shortcut.iconId === icon.id) {
-
-            button.classList.add("selectedIcon");
-
-        }
-
-
-        const symbol = document.createElement("span");
-
-        symbol.textContent = icon.symbol;
-
-
-        const label = document.createElement("small");
-
-        label.textContent = !available && owner
-            ? owner.name
-            : icon.name;
-
-
-        button.append(symbol, label);
-
-
-        button.setAttribute(
-
-            "aria-label",
-
-            !available && owner
-                ? `${icon.name}, used by ${owner.name}`
-                : `Select ${icon.name}`
-
-        );
-
-
-        button.addEventListener("click", () => {
-
-            changeManagedQuickPurchaseIcon(icon.id);
-
-        });
-
-
-        grid.appendChild(button);
-
-    });
-
-}
-
-
-function changeManagedQuickPurchaseIcon(iconId) {
-
-    const shortcut =
-        getSelectedManagedQuickPurchase();
-
-    if (!shortcut) return;
-
-
-    if (!QUICK_PURCHASE_ICONS.some(
-        icon => icon.id === iconId
-    )) {
-
-        return;
-
-    }
-
-
-    const saved = setQuickPurchase(
-
-        shortcut.categoryId,
-
-        shortcut.optionId,
-
-        iconId
-
-    );
-
-
-    if (!saved) {
-
-        document.getElementById(
-            "quickPurchaseEditMessage"
-        ).textContent =
-            "Unable to change icon. Please try again.";
-
-        return;
-
-    }
-
-
-    updateQuickPurchaseEditScreen();
-
-}
-
-
-function removeManagedQuickPurchase() {
-
-    const shortcut =
-        getSelectedManagedQuickPurchase();
-
-    if (!shortcut) return;
-
-
-    const removed = removeQuickPurchase(
-
-        shortcut.categoryId,
-
-        shortcut.optionId
-
-    );
-
-
-    if (!removed) {
-
-        document.getElementById(
-            "quickPurchaseEditMessage"
-        ).textContent =
-            "Unable to remove shortcut. Please try again.";
-
-        return;
-
-    }
-
-
-    closeQuickPurchaseEditScreen();
-
-}
-
-/* ========================================
-   ADD QUICK PURCHASE
-======================================== */
-
+let selectedManagedQuickPurchaseCategoryId = null;
 let newQuickPurchaseCategoryId = null;
-
 let newQuickPurchaseOptionId = null;
 
+function openQuickPurchaseManagementScreen() {
+    const active = document.querySelector(".screen.active");
+    if (active && ![
+        "quickPurchaseManagementScreen", "quickPurchaseEditScreen", "quickPurchaseAddScreen",
+        "quickPurchaseOptionSelectScreen", "quickPurchaseNewIconScreen"
+    ].includes(active.id)) quickPurchaseReturnScreen = active.id;
+    closeGlobalMenu();
+    renderQuickPurchaseManagement();
+    showScreen("quickPurchaseManagementScreen");
+}
 
-/* Open shortcut creation */
+function closeQuickPurchaseManagementScreen() {
+    const target = document.getElementById(quickPurchaseReturnScreen) ? quickPurchaseReturnScreen : "homeScreen";
+    showScreen(target);
+    if (document.getElementById("quickPurchaseConfigPanel")?.closest(".screen")?.id === target) {
+        updateQuickPurchaseConfig();
+    }
+}
+
+function makeQuickPurchaseManagementRow(item, title, detail, onManage, count, manageLabel) {
+    const row = document.createElement("div");
+    row.className = "quickPurchaseManagementRow reorderableExpenseRow";
+    const position = document.createElement("div");
+    position.className = "quickPurchasePosition";
+    position.textContent = item.position;
+    position.setAttribute("aria-label", `Wheel position ${item.position}`);
+    const icon = document.createElement("div");
+    icon.className = "quickPurchaseManagementIcon";
+    icon.textContent = quickPurchaseIconSymbol(item.iconId);
+    const info = document.createElement("div");
+    info.className = "quickPurchaseManagementInfo";
+    const name = document.createElement("div");
+    name.className = "quickPurchaseManagementName";
+    name.textContent = title;
+    const subtitle = document.createElement("div");
+    subtitle.className = "quickPurchaseManagementCategory";
+    subtitle.textContent = detail;
+    info.append(name, subtitle);
+    const manage = document.createElement("button");
+    manage.type = "button";
+    manage.className = "quickPurchaseManagementSettings";
+    manage.textContent = "⚙";
+    manage.setAttribute("aria-label", manageLabel);
+    manage.addEventListener("click", onManage);
+    const drag = createExpenseDragHandle();
+    drag.disabled = count < 2;
+    drag.setAttribute("aria-label", `Reorder ${title}`);
+    row.append(position, icon, info, manage, drag);
+    return row;
+}
+
+function renderQuickPurchaseManagement() {
+    const categories = getQuickPurchaseCategoryDetails();
+    const list = document.getElementById("quickPurchaseManagementList");
+    list.replaceChildren();
+    const count = document.getElementById("quickPurchaseManagementCount");
+    count.textContent = `${categories.length}/8 categories configured`;
+    count.classList.toggle("limitReached", categories.length >= MAX_QUICK_PURCHASES);
+    document.getElementById("quickPurchaseEmptyMessage").hidden = categories.length > 0;
+    document.getElementById("addQuickPurchaseButton").disabled = categories.length >= MAX_QUICK_PURCHASES;
+    document.getElementById("quickPurchaseAddLimitMessage").textContent =
+        categories.length >= MAX_QUICK_PURCHASES ? "Maximum of eight categories reached." : "";
+    categories.forEach(category => {
+        const row = makeQuickPurchaseManagementRow(
+            category, category.categoryName, `${category.options.length}/8 purchases`,
+            () => openQuickPurchaseEditScreen(category.categoryId),
+            categories.length, `Manage ${category.categoryName} category`);
+        row.dataset.categoryId = category.categoryId;
+        row.classList.toggle("quickPurchaseEmptyCategory", category.options.length === 0);
+        list.append(row);
+    });
+    initializeExpenseReordering(list, reorderQuickPurchases);
+}
+
+function openQuickPurchaseEditScreen(categoryId) {
+    if (!getQuickPurchaseCategory(categoryId)) return;
+    selectedManagedQuickPurchaseCategoryId = categoryId;
+    updateQuickPurchaseEditScreen();
+    showScreen("quickPurchaseEditScreen");
+}
+
+function getSelectedManagedQuickPurchase() {
+    return getQuickPurchaseCategoryDetails().find(
+        category => category.categoryId === selectedManagedQuickPurchaseCategoryId) || null;
+}
+
+function updateQuickPurchaseEditScreen() {
+    const category = getSelectedManagedQuickPurchase();
+    if (!category) {
+        closeQuickPurchaseEditScreen();
+        return;
+    }
+    document.getElementById("quickPurchaseEditName").textContent = category.categoryName;
+    document.getElementById("quickPurchaseEditCategory").textContent = "Category shortcut";
+    document.getElementById("quickPurchaseEditIcon").textContent = quickPurchaseIconSymbol(category.iconId);
+    document.getElementById("quickPurchaseEditPrice").textContent = `${category.options.length}/8`;
+    document.getElementById("quickPurchaseEditIconPicker").hidden = true;
+    document.getElementById("quickPurchaseEditMessage").textContent = "";
+    const list = document.getElementById("quickPurchaseCategoryOptionsList");
+    list.replaceChildren();
+    for (const option of category.options) {
+        const row = makeQuickPurchaseManagementRow(option, option.name, formatCurrency(option.price),
+            () => openManagedQuickPurchaseOptionIcon(category.categoryId, option.optionId),
+            category.options.length, `Change ${option.name} icon`);
+        row.dataset.optionId = option.optionId;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "quickPurchaseManagementSettings quickPurchaseRemoveOption";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `Remove ${option.name} shortcut`);
+        remove.addEventListener("click", () => {
+            if (!confirm(`Remove the ${option.name} shortcut? Purchase history will be retained.`)) return;
+            if (removeQuickPurchase(category.categoryId, option.optionId)) updateQuickPurchaseEditScreen();
+            else document.getElementById("quickPurchaseEditMessage").textContent = "Unable to remove shortcut.";
+        });
+        row.insertBefore(remove, row.lastElementChild);
+        list.appendChild(row);
+    }
+    document.getElementById("quickPurchaseCategoryOptionsEmpty").hidden = category.options.length > 0;
+    document.getElementById("addManagedQuickPurchaseOptionButton").disabled = category.options.length >= MAX_QUICK_PURCHASES;
+    initializeExpenseReordering(list, (oldIndex, newIndex) => {
+        const config = getQuickPurchaseCategoryConfig();
+        const target = config.find(item => item.categoryId === category.categoryId);
+        if (!target) return;
+        if (reorderQuickPurchaseEntries(target.options, oldIndex, newIndex) && !saveQuickPurchases(config)) {
+            alert("Unable to save purchase order.");
+        }
+        updateQuickPurchaseEditScreen();
+    });
+}
+
+function closeQuickPurchaseEditScreen() {
+    selectedManagedQuickPurchaseCategoryId = null;
+    renderQuickPurchaseManagement();
+    showScreen("quickPurchaseManagementScreen");
+}
+
+function toggleQuickPurchaseEditIconPicker() {
+    const picker = document.getElementById("quickPurchaseEditIconPicker");
+    if (!picker.hidden) {
+        picker.hidden = true;
+        return;
+    }
+    renderQuickPurchaseEditIconPicker();
+    picker.hidden = false;
+}
+
+function renderQuickPurchaseEditIconPicker() {
+    const category = getSelectedManagedQuickPurchase();
+    if (!category) return;
+    renderQuickPurchaseIconChoices("quickPurchaseEditIconGrid",
+        getQuickPurchaseCategoryDetails().map(item => ({ iconId: item.iconId, name: item.categoryName })),
+        category.iconId, changeManagedQuickPurchaseIcon);
+}
+
+function changeManagedQuickPurchaseIcon(iconId) {
+    const category = getSelectedManagedQuickPurchase();
+    if (!category) return;
+    if (setQuickPurchaseCategory(category.categoryId, iconId)) updateQuickPurchaseEditScreen();
+    else document.getElementById("quickPurchaseEditMessage").textContent = "Unable to change category icon.";
+}
+
+function removeManagedQuickPurchase() {
+    const category = getSelectedManagedQuickPurchase();
+    if (!category || !confirm(`Remove ${category.categoryName} from Quick Purchases? Its daily category and history will be retained.`)) return;
+    if (removeQuickPurchaseCategory(category.categoryId)) closeQuickPurchaseEditScreen();
+    else document.getElementById("quickPurchaseEditMessage").textContent = "Unable to remove category shortcut.";
+}
 
 function openQuickPurchaseAddScreen() {
-
-    if (
-        getQuickPurchases().length >= MAX_QUICK_PURCHASES
-    ) {
-
-        return;
-
-    }
-
-    newQuickPurchaseCategoryId = null;
-
-    newQuickPurchaseOptionId = null;
-
+    if (getQuickPurchaseCategoryConfig().length >= MAX_QUICK_PURCHASES) return;
     showQuickPurchaseCategorySelection();
-
 }
-
-
-/* Cancel shortcut creation */
 
 function closeQuickPurchaseAddScreen() {
-
     newQuickPurchaseCategoryId = null;
-
     newQuickPurchaseOptionId = null;
-
     renderQuickPurchaseManagement();
-
     showScreen("quickPurchaseManagementScreen");
-
 }
 
-
-/* Find available options in a category */
-
-function getAvailableQuickPurchaseOptions(category) {
-
-    if (!category || !Array.isArray(category.purchaseOptions)) {
-
-        return [];
-
-    }
-
-    return category.purchaseOptions.filter(option =>
-
-        !getQuickPurchase(category.id, option.id)
-
-    );
-
-}
-
-
-/* Reusable selection button */
-
-function createQuickPurchaseSelectionButton(
-    name,
-    detail,
-    trailingText,
-    disabled,
-    action
-) {
-
+function createQuickPurchaseSelectionButton(name, detail, trailingText, disabled, action) {
     const button = document.createElement("button");
-
     button.type = "button";
-
     button.className = "quickPurchaseSelectionButton";
-
     button.disabled = disabled;
-
-
     const info = document.createElement("div");
-
     info.className = "quickPurchaseSelectionInfo";
-
-
     const nameElement = document.createElement("div");
-
     nameElement.className = "quickPurchaseSelectionName";
-
     nameElement.textContent = name;
-
     info.appendChild(nameElement);
-
-
     if (detail) {
-
         const detailElement = document.createElement("div");
-
-        detailElement.className =
-            "quickPurchaseSelectionDetail";
-
+        detailElement.className = "quickPurchaseSelectionDetail";
         detailElement.textContent = detail;
-
         info.appendChild(detailElement);
-
     }
-
-
     const trailing = document.createElement("div");
-
     trailing.className = "quickPurchaseSelectionPrice";
-
     trailing.textContent = trailingText;
-
-
     button.append(info, trailing);
-
     button.addEventListener("click", action);
-
     return button;
-
 }
-
-
-/* Category selection */
 
 function showQuickPurchaseCategorySelection() {
-
     newQuickPurchaseCategoryId = null;
-
     newQuickPurchaseOptionId = null;
-
-
-    const list = document.getElementById(
-        "quickPurchaseCategorySelectionList"
-    );
-
-    const message = document.getElementById(
-        "quickPurchaseCategoryEmptyMessage"
-    );
-
+    const list = document.getElementById("quickPurchaseCategorySelectionList");
     list.replaceChildren();
-
-    message.textContent = "";
-
-
-    let availableCategoryCount = 0;
-
-
-    dailyCategories.forEach(category => {
-
-        const availableOptions =
-            getAvailableQuickPurchaseOptions(category);
-
-        const availableCount = availableOptions.length;
-
-        const disabled = availableCount === 0;
-
-
-        if (!disabled) {
-
-            availableCategoryCount++;
-
-        }
-
-
-        let detail;
-
-        if (category.purchaseOptions.length === 0) {
-
-            detail = "No purchase options";
-
-        } else if (disabled) {
-
-            detail = "All purchase options configured";
-
-        } else {
-
-            detail = `${availableCount} available ${
-                availableCount === 1 ? "option" : "options"
-            }`;
-
-        }
-
-
-        const button =
-            createQuickPurchaseSelectionButton(
-
-                category.name,
-
-                detail,
-
-                disabled ? "" : "›",
-
-                disabled,
-
-                () => {
-
-                    newQuickPurchaseCategoryId = category.id;
-
-                    showQuickPurchaseOptionSelection();
-
-                }
-
-            );
-
-
-        list.appendChild(button);
-
-    });
-
-
-    if (availableCategoryCount === 0) {
-
-        message.textContent =
-            "No available purchase options. Create a new " +
-            "purchase option in Daily Expenses first.";
-
+    let available = 0;
+    for (const category of dailyCategories) {
+        const configured = Boolean(getQuickPurchaseCategory(category.id));
+        if (!configured) available++;
+        list.append(createQuickPurchaseSelectionButton(
+            category.name, configured ? "Already configured" : `${category.purchaseOptions.length} purchase options`,
+            configured ? "" : "›", configured, () => {
+                newQuickPurchaseCategoryId = category.id;
+                showQuickPurchaseNewIconSelection();
+            }
+        ));
     }
-
-
+    document.getElementById("quickPurchaseCategoryEmptyMessage").textContent =
+        available ? "" : "No available categories. Create a category in Daily Expenses first.";
     showScreen("quickPurchaseAddScreen");
-
 }
 
-
-/* Purchase option selection */
+function openManagedQuickPurchaseOptionSelection() {
+    const category = getSelectedManagedQuickPurchase();
+    if (!category || category.options.length >= MAX_QUICK_PURCHASES) return;
+    newQuickPurchaseCategoryId = category.categoryId;
+    newQuickPurchaseOptionId = null;
+    showQuickPurchaseOptionSelection();
+}
 
 function showQuickPurchaseOptionSelection() {
-
     newQuickPurchaseOptionId = null;
-
-
-    const category = dailyCategories.find(
-        item => item.id === newQuickPurchaseCategoryId
-    );
-
-    if (!category) {
-
-        showQuickPurchaseCategorySelection();
-
+    const category = dailyCategories.find(item => item.id === newQuickPurchaseCategoryId);
+    const configured = getQuickPurchaseCategory(newQuickPurchaseCategoryId);
+    if (!category || !configured) {
+        closeQuickPurchaseEditScreen();
         return;
-
     }
-
-
-    document.getElementById(
-        "quickPurchaseSelectedCategoryName"
-    ).textContent = category.name;
-
-
-    const list = document.getElementById(
-        "quickPurchaseOptionSelectionList"
-    );
-
+    const list = document.getElementById("quickPurchaseOptionSelectionList");
     list.replaceChildren();
-
-
-    category.purchaseOptions.forEach(option => {
-
-        const alreadyConfigured = Boolean(
-
-            getQuickPurchase(category.id, option.id)
-
-        );
-
-
-        const button =
-            createQuickPurchaseSelectionButton(
-
-                option.name,
-
-                alreadyConfigured
-                    ? "Already configured"
-                    : "",
-
-                formatCurrency(option.price),
-
-                alreadyConfigured,
-
-                () => {
-
-                    newQuickPurchaseOptionId = option.id;
-
-                    showQuickPurchaseNewIconSelection();
-
-                }
-
-            );
-
-
-        list.appendChild(button);
-
-    });
-
-
+    document.getElementById("quickPurchaseSelectedCategoryName").textContent = category.name;
+    let available = 0;
+    for (const option of category.purchaseOptions) {
+        const existing = configured.options.some(item => item.optionId === option.id);
+        const disabled = existing || configured.options.length >= MAX_QUICK_PURCHASES;
+        if (!disabled) available++;
+        list.append(createQuickPurchaseSelectionButton(
+            option.name, existing ? "Already configured" : "", formatCurrency(option.price), disabled,
+            () => {
+                newQuickPurchaseOptionId = option.id;
+                showQuickPurchaseNewIconSelection();
+            }
+        ));
+    }
+    document.getElementById("quickPurchaseOptionEmptyMessage").textContent = available ? "" :
+        "No available purchase options. Add purchase options in Daily Expenses first.";
     showScreen("quickPurchaseOptionSelectScreen");
-
 }
 
-
-/* Icon selection */
+function openManagedQuickPurchaseOptionIcon(categoryId, optionId) {
+    newQuickPurchaseCategoryId = categoryId;
+    newQuickPurchaseOptionId = optionId;
+    showQuickPurchaseNewIconSelection();
+}
 
 function showQuickPurchaseNewIconSelection() {
-
-    const resolved = resolveQuickPurchase({
-
-        categoryId: newQuickPurchaseCategoryId,
-
-        optionId: newQuickPurchaseOptionId
-
-    });
-
-
-    if (!resolved) {
-
-        showQuickPurchaseOptionSelection();
-
-        return;
-
-    }
-
-
-    document.getElementById(
-        "quickPurchaseNewIconName"
-    ).textContent = resolved.option.name;
-
-
-    document.getElementById(
-        "quickPurchaseNewIconMessage"
-    ).textContent = "";
-
-
-    const grid = document.getElementById(
-        "quickPurchaseNewIconGrid"
-    );
-
-    grid.replaceChildren();
-
-
-    const shortcuts = getQuickPurchaseDetails();
-
-
-    QUICK_PURCHASE_ICONS.forEach(icon => {
-
-        const available =
-            isQuickPurchaseIconAvailable(icon.id);
-
-
-        const owner = shortcuts.find(
-            shortcut => shortcut.iconId === icon.id
-        );
-
-
-        const button = document.createElement("button");
-
-        button.type = "button";
-
-        button.className = "quickPurchaseIconChoice";
-
-        button.disabled = !available;
-
-
-        const symbol = document.createElement("span");
-
-        symbol.textContent = icon.symbol;
-
-
-        const label = document.createElement("small");
-
-        label.textContent = !available && owner
-
-            ? owner.name
-
-            : icon.name;
-
-
-        button.append(symbol, label);
-
-
-        button.setAttribute(
-
-            "aria-label",
-
-            !available && owner
-
-                ? `${icon.name}, used by ${owner.name}`
-
-                : `Select ${icon.name}`
-
-        );
-
-
-        button.addEventListener("click", () => {
-
-            saveNewQuickPurchase(icon.id);
-
-        });
-
-
-        grid.appendChild(button);
-
-    });
-
-
+    const category = dailyCategories.find(item => item.id === newQuickPurchaseCategoryId);
+    if (!category) return closeQuickPurchaseAddScreen();
+    const option = newQuickPurchaseOptionId === null ? null :
+        category.purchaseOptions.find(item => item.id === newQuickPurchaseOptionId);
+    if (newQuickPurchaseOptionId !== null && !option) return showQuickPurchaseOptionSelection();
+    const details = getQuickPurchaseCategoryDetails();
+    document.getElementById("quickPurchaseNewIconName").textContent = option?.name || category.name;
+    document.getElementById("quickPurchaseNewIconMessage").textContent = "";
+    const entries = option ? (details.find(item => item.categoryId === category.id)?.options || []) :
+        details.map(item => ({ iconId: item.iconId, name: item.categoryName }));
+    const selected = option ? getQuickPurchase(category.id, option.id)?.iconId :
+        getQuickPurchaseCategory(category.id)?.iconId;
+    renderQuickPurchaseIconChoices("quickPurchaseNewIconGrid", entries, selected, saveNewQuickPurchase);
     showScreen("quickPurchaseNewIconScreen");
-
 }
 
-
-/* Save the new shortcut */
+function backFromQuickPurchaseNewIconSelection() {
+    if (newQuickPurchaseOptionId === null) showQuickPurchaseCategorySelection();
+    else if (getQuickPurchase(newQuickPurchaseCategoryId, newQuickPurchaseOptionId)) {
+        openQuickPurchaseEditScreen(newQuickPurchaseCategoryId);
+    } else showQuickPurchaseOptionSelection();
+}
 
 function saveNewQuickPurchase(iconId) {
-
-    const message = document.getElementById(
-        "quickPurchaseNewIconMessage"
-    );
-
-    message.textContent = "";
-
-
-    if (
-        !newQuickPurchaseCategoryId ||
-        !newQuickPurchaseOptionId
-    ) {
-
-        return;
-
-    }
-
-
-    if (
-        getQuickPurchases().length >= MAX_QUICK_PURCHASES
-    ) {
-
-        message.textContent =
-            "Maximum of eight Quick Purchases reached.";
-
-        return;
-
-    }
-
-
-    if (getQuickPurchase(
-
-        newQuickPurchaseCategoryId,
-
-        newQuickPurchaseOptionId
-
-    )) {
-
-        message.textContent =
-            "This purchase already has a shortcut.";
-
-        return;
-
-    }
-
-
-    if (!QUICK_PURCHASE_ICONS.some(
-        icon => icon.id === iconId
-    )) {
-
-        return;
-
-    }
-
-
-    const saved = setQuickPurchase(
-
-        newQuickPurchaseCategoryId,
-
-        newQuickPurchaseOptionId,
-
-        iconId
-
-    );
-
-
+    const categoryId = newQuickPurchaseCategoryId;
+    const optionId = newQuickPurchaseOptionId;
+    const saved = optionId === null ? setQuickPurchaseCategory(categoryId, iconId) :
+        setQuickPurchase(categoryId, optionId, iconId);
     if (!saved) {
-
-        message.textContent =
-            "Unable to save shortcut. Please try again.";
-
+        document.getElementById("quickPurchaseNewIconMessage").textContent = "Unable to save shortcut. Choose an available icon.";
         return;
-
     }
-
-
-    closeQuickPurchaseAddScreen();
-
+    newQuickPurchaseCategoryId = null;
+    newQuickPurchaseOptionId = null;
+    openQuickPurchaseEditScreen(categoryId);
 }
 
-/* ========================================
-   QUICK PURCHASE REORDERING
-======================================== */
+function reorderQuickPurchaseEntries(items, oldIndex, newIndex) {
+    const positions = items.map(item => item.position).sort((a, b) => a - b);
+    if (!reorderExpenseArray(items, oldIndex, newIndex)) return false;
+    items.forEach((item, index) => item.position = positions[index]);
+    return true;
+}
 
 function reorderQuickPurchases(oldIndex, newIndex) {
-
-    const updatedShortcuts = getQuickPurchases();
-
-    // Preserve the currently occupied wheel positions.
-
-    const occupiedPositions = updatedShortcuts
-        .map(shortcut => shortcut.position)
-        .sort((a, b) => a - b);
-
-    // Reorder the shortcuts using our existing helper.
-
-    const reordered = reorderExpenseArray(
-        updatedShortcuts,
-        oldIndex,
-        newIndex
-    );
-
-    if (!reordered) {
-
-        renderQuickPurchaseManagement();
-
-        return;
-
+    const config = getQuickPurchaseCategoryConfig();
+    if (reorderQuickPurchaseEntries(config, oldIndex, newIndex) && !saveQuickPurchases(config)) {
+        alert("Unable to save category order.");
     }
-
-    // Assign positions according to the new order.
-
-    updatedShortcuts.forEach((shortcut, index) => {
-
-        shortcut.position = occupiedPositions[index];
-
-    });
-
-    // Save the updated positions.
-
-    const saved = saveQuickPurchases(updatedShortcuts);
-
-    if (!saved) {
-
-        renderQuickPurchaseManagement();
-
-        alert(
-            "Unable to save shortcut order. Please try again."
-        );
-
-        return;
-
-    }
-
     renderQuickPurchaseManagement();
-
 }
 
 /* ========================================
@@ -18457,7 +19024,7 @@ function resetQuickPurchaseGesture() {
 
 
     button.querySelector(":scope > span")
-        .textContent = "Quick Purchase";
+        .textContent = "Tap for settings\nHold for Purchase";
 
 }
 
@@ -18543,6 +19110,10 @@ function initializeQuickPurchaseGestures() {
         resetQuickPurchaseGesture
     );
 
+    window.visualViewport?.addEventListener("resize", () => {
+        if (quickPurchaseGesture) resetQuickPurchaseGesture();
+    });
+
 }
 
 /* ========================================
@@ -18560,7 +19131,7 @@ function renderQuickPurchaseWheel() {
 
     container.replaceChildren();
 
-    const shortcuts = getQuickPurchaseDetails();
+    const shortcuts = getQuickPurchaseCategoryDetails();
 
     for (const shortcut of shortcuts) {
 
@@ -18584,6 +19155,8 @@ function renderQuickPurchaseWheel() {
         const item = document.createElement("div");
 
         item.className = "quickPurchaseWheelItem";
+        item.classList.toggle("quickPurchaseWheelEmpty", shortcut.options.length === 0);
+        item.setAttribute("aria-label", `${shortcut.categoryName}, ${shortcut.options.length} purchase shortcuts`);
 
         item.textContent = icon?.symbol || "⚡";
 
@@ -18605,7 +19178,7 @@ item.style.setProperty(
 
         item.dataset.categoryId = shortcut.categoryId;
 
-        item.dataset.optionId = shortcut.optionId;
+        
 
         container.appendChild(item);
 
@@ -18616,6 +19189,7 @@ item.style.setProperty(
 
 function openQuickPurchaseWheel() {
 
+    resetQuickPurchaseBranch();
     clearQuickPurchaseWheelAnimation();
 
     const overlay = document.getElementById(
@@ -18735,115 +19309,359 @@ function openQuickPurchaseWheel() {
 
 function closeQuickPurchaseWheel() {
 
+    const hadBranch = Boolean(quickPurchaseBranch);
+    resetQuickPurchaseBranch();
     setQuickPurchaseWheelSelection(null);
 
-    playQuickPurchaseWheelClosing();
+    if (hadBranch) {
+        // Avoid flashing the original wheel when a branch purchase is committed.
+        clearQuickPurchaseWheelAnimation();
+        document.getElementById("quickPurchaseWheelOverlay").hidden = true;
+    } else {
+        playQuickPurchaseWheelClosing();
+    }
 
+}
+
+const QUICK_PURCHASE_BRANCH_DWELL = 250;
+const QUICK_PURCHASE_BRANCH_ARM_DISTANCE = 12;
+let quickPurchaseBranch = null;
+let quickPurchaseBranchHover = null;
+let quickPurchaseBranchTimer = null;
+let quickPurchaseBlockedCategory = null;
+
+// Pack the branch into the space beside the selected category. The layout
+// keeps a gap around the parent and checks the entire target footprint.
+function getQuickPurchaseBranchLayout(anchor, count, viewport) {
+    if (!Number.isInteger(count) || count < 1 || count > 8) return null;
+    const padding = 12, gap = 8, branchGap = 16;
+    const left = viewport.left + padding, right = viewport.right - padding;
+    const top = viewport.top + padding, bottom = viewport.bottom - padding;
+    const midX = (left + right) / 2, midY = (top + bottom) / 2;
+    const width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0) return null;
+    const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+    const directions = [
+        { name: "right", x: 1, y: 0 },
+        { name: "left", x: -1, y: 0 },
+        { name: "down", x: 0, y: 1 },
+        { name: "up", x: 0, y: -1 }
+    ];
+    // Prefer large targets; only reduce their size on smaller viewports.
+    for (const size of [68, 64, 60, 56, 52, 48]) {
+        const candidates = [];
+        for (const direction of directions) {
+            const horizontal = direction.x !== 0;
+            for (let columns = 1; columns <= Math.min(4, count); columns++) {
+                const rows = Math.ceil(count / columns);
+                if (rows > 4) continue;
+                const packedW = columns * size + (columns - 1) * gap;
+                const packedH = rows * size + (rows - 1) * gap;
+                if (packedW > width || packedH > height) continue;
+                const x = direction.name === "right"
+                    ? anchor.right + branchGap
+                    : direction.name === "left"
+                        ? anchor.left - branchGap - packedW
+                        : clamp(anchor.x - packedW / 2, left, right - packedW);
+                const y = direction.name === "down"
+                    ? anchor.bottom + branchGap
+                    : direction.name === "up"
+                        ? anchor.top - branchGap - packedH
+                        : clamp(anchor.y - packedH / 2, top, bottom - packedH);
+                if (x < left - 0.01 || y < top - 0.01 ||
+                    x + packedW > right + 0.01 || y + packedH > bottom + 0.01) continue;
+                // Inward direction wins near the edges; a compact two-dimensional
+                // group is preferred over a long row or column of targets.
+                const inward = direction.x * (midX - anchor.x) / width +
+                    direction.y * (midY - anchor.y) / height;
+                const shape = horizontal
+                    ? -Math.abs(columns - Math.min(2, count))
+                    : -Math.abs(columns - Math.min(4, count));
+                const shift = horizontal ? Math.abs(y + packedH / 2 - anchor.y)
+                    : Math.abs(x + packedW / 2 - anchor.x);
+                const score = inward * 12 + shape * 0.45 - shift / 100;
+                const targets = [];
+                for (let index = 0; index < count; index++) {
+                    const row = Math.floor(index / columns), col = index % columns;
+                    const actualRow = direction.name === "up" ? rows - 1 - row : row;
+                    const actualCol = direction.name === "left" ? columns - 1 - col : col;
+                    targets.push({ x: x + actualCol * (size + gap) + size / 2,
+                        y: y + actualRow * (size + gap) + size / 2, size });
+                }
+                candidates.push({ direction: direction.name, size, targets, score });
+            }
+        }
+        if (candidates.length) return candidates.sort((a, b) => b.score - a.score)[0];
+    }
+    return null;
+}
+
+function getQuickPurchaseBranchPreviewRect(anchor, layout, viewport) {
+    const inset = 12;
+    const width = Math.min(244, viewport.right - viewport.left - 2 * inset);
+    const height = 58;
+    if (width < 120 || viewport.bottom - viewport.top < height + 2 * inset) return null;
+    const left = viewport.left + inset, right = viewport.right - inset;
+    const top = viewport.top + inset, bottom = viewport.bottom - inset;
+    const blocked = [anchor, ...layout.targets.map(item => ({
+        left: item.x - item.size / 2, right: item.x + item.size / 2,
+        top: item.y - item.size / 2, bottom: item.y + item.size / 2
+    }))];
+    const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
+    const xs = [left, right - width, clamp(anchor.x - width / 2, left, right - width)];
+    const ys = [top, bottom - height, clamp(anchor.y - height / 2, top, bottom - height),
+        ...blocked.flatMap(box => [box.top - height - 10, box.bottom + 10]).filter(y => y >= top && y + height <= bottom)];
+    const candidates = [];
+    for (const x of xs) for (const y of ys) {
+        if (blocked.some(box => !(x + width + 6 <= box.left || x - 6 >= box.right ||
+            y + height + 6 <= box.top || y - 6 >= box.bottom))) continue;
+        candidates.push({ x, y, width, height,
+            distance: Math.hypot(x + width / 2 - anchor.x, y + height / 2 - anchor.y) });
+    }
+    return candidates.sort((a, b) => a.distance - b.distance)[0] || null;
+}
+
+function currentQuickPurchaseBranchViewport() {
+    const vv = window.visualViewport;
+    return {
+        left: vv?.offsetLeft || 0,
+        top: vv?.offsetTop || 0,
+        right: (vv?.offsetLeft || 0) + (vv?.width || window.innerWidth),
+        bottom: (vv?.offsetTop || 0) + (vv?.height || window.innerHeight)
+    };
+}
+
+function clearQuickPurchaseBranchHover() {
+    clearTimeout(quickPurchaseBranchTimer);
+    quickPurchaseBranchTimer = null;
+    quickPurchaseBranchHover = null;
+}
+
+function resetQuickPurchaseBranch() {
+    clearQuickPurchaseBranchHover();
+    quickPurchaseBranch = null;
+    quickPurchaseBlockedCategory = null;
+    document.getElementById("quickPurchaseBranchLayer")?.remove();
+    document.getElementById("quickPurchaseWheelOverlay").classList.remove("branchActive");
+}
+
+function pointInQuickPurchaseCircle(x, y, element) {
+    const bounds = element.getBoundingClientRect();
+    const radius = Math.min(bounds.width, bounds.height) /
+        (element.classList.contains("selected") ? 2.24 : 2);
+    return radius > 0 && Math.hypot(x - (bounds.left + bounds.right) / 2,
+        y - (bounds.top + bounds.bottom) / 2) <= radius;
+}
+
+function pointInQuickPurchaseTarget(x, y, target) {
+    return Math.abs(x - target.x) <= target.size / 2 &&
+        Math.abs(y - target.y) <= target.size / 2;
+}
+
+function showQuickPurchaseCategoryPreview(category, element, hint) {
+    setQuickPurchaseWheelSelection(null);
+    if (category.options.length) element.classList.add("selected");
+    document.querySelector(".quickPurchaseWheelCenter").classList.add("hasSelection", "categoryPreview");
+    document.getElementById("quickPurchaseWheelDefault").hidden = true;
+    document.getElementById("quickPurchaseWheelPreview").hidden = false;
+    document.getElementById("quickPurchaseWheelPreviewName").textContent = category.categoryName;
+    document.getElementById("quickPurchaseWheelPreviewPrice").textContent =
+        `${category.options.length} ${category.options.length === 1 ? "option" : "options"}`;
+    document.getElementById("quickPurchaseWheelPreviewHint").textContent = hint;
+}
+
+function openQuickPurchaseBranch(category, anchorElement, pointerX, pointerY) {
+    if (!quickPurchaseGesture?.longPress || quickPurchaseBranch || !category.options.length) return;
+    const bounds = anchorElement.getBoundingClientRect();
+    const anchor = {
+        x: (bounds.left + bounds.right) / 2, y: (bounds.top + bounds.bottom) / 2,
+        left: bounds.left, right: bounds.right, top: bounds.top, bottom: bounds.bottom
+    };
+    const viewport = currentQuickPurchaseBranchViewport();
+    const layout = getQuickPurchaseBranchLayout(anchor, category.options.length, viewport);
+    if (!layout) {
+        clearQuickPurchaseBranchHover();
+        quickPurchaseBlockedCategory = category.categoryId;
+        showQuickPurchaseCategoryPreview(category, anchorElement, "Not enough space");
+        return;
+    }
+    clearQuickPurchaseBranchHover();
+    setQuickPurchaseWheelSelection(null);
+
+    const overlay = document.getElementById("quickPurchaseWheelOverlay");
+    const layer = document.createElement("div");
+    layer.id = "quickPurchaseBranchLayer";
+    const targets = [];
+    for (let i = 0; i < category.options.length; i++) {
+        const option = category.options[i], target = layout.targets[i];
+        const connector = document.createElement("div");
+        connector.className = "quickPurchaseBranchConnector";
+        connector.style.left = `${anchor.x}px`;
+        connector.style.top = `${anchor.y}px`;
+        connector.style.width = `${Math.hypot(target.x - anchor.x, target.y - anchor.y)}px`;
+        connector.style.transform = `rotate(${Math.atan2(target.y - anchor.y, target.x - anchor.x)}rad)`;
+        layer.appendChild(connector);
+
+        const tile = document.createElement("div");
+        tile.className = "quickPurchaseBranchOption";
+        tile.style.left = `${target.x - target.size / 2}px`;
+        tile.style.top = `${target.y - target.size / 2}px`;
+        tile.style.width = tile.style.height = `${target.size}px`;
+        tile.style.setProperty("--branch-size", `${target.size}px`);
+        tile.style.setProperty("--branch-start-x", `${anchor.x - target.x}px`);
+        tile.style.setProperty("--branch-start-y", `${anchor.y - target.y}px`);
+        tile.setAttribute("aria-label", `${option.name}, ${formatCurrency(option.price)}`);
+        const icon = document.createElement("span");
+        icon.className = "quickPurchaseBranchIcon";
+        icon.textContent = quickPurchaseIconSymbol(option.iconId);
+        const name = document.createElement("span");
+        name.className = "quickPurchaseBranchName";
+        name.textContent = option.name;
+        const price = document.createElement("span");
+        price.className = "quickPurchaseBranchPrice";
+        price.textContent = formatCurrency(option.price);
+        tile.append(icon, name, price);
+        layer.appendChild(tile);
+        targets.push({ ...target, option, tile });
+    }
+
+    const parent = document.createElement("div");
+    parent.className = "quickPurchaseBranchAnchor";
+    const radius = Math.max(22, Math.min(bounds.width, bounds.height) / 2);
+    parent.style.left = `${anchor.x - radius}px`;
+    parent.style.top = `${anchor.y - radius}px`;
+    parent.style.width = parent.style.height = `${radius * 2}px`;
+    parent.textContent = quickPurchaseIconSymbol(category.iconId);
+    parent.setAttribute("aria-label", `Return to categories from ${category.categoryName}`);
+    const back = document.createElement("span");
+    back.className = "quickPurchaseBranchBack";
+    back.textContent = "↩";
+    parent.appendChild(back);
+    layer.appendChild(parent);
+
+    const previewRect = getQuickPurchaseBranchPreviewRect(anchor, layout, viewport);
+    let previewName = null, previewDetail = null;
+    if (previewRect) {
+        const preview = document.createElement("div");
+        preview.className = "quickPurchaseBranchPreview";
+        preview.style.left = `${previewRect.x}px`;
+        preview.style.top = `${previewRect.y}px`;
+        preview.style.width = `${previewRect.width}px`;
+        preview.style.height = `${previewRect.height}px`;
+        previewName = document.createElement("strong");
+        previewName.textContent = category.categoryName;
+        previewDetail = document.createElement("span");
+        previewDetail.textContent = "Slide to a purchase";
+        preview.append(previewName, previewDetail);
+        layer.appendChild(preview);
+    }
+
+    const animate = appPreferences.iconAnimations &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (animate) layer.classList.add("branchOpening");
+    overlay.appendChild(layer);
+    overlay.classList.add("branchActive");
+    quickPurchaseBranch = { categoryId: category.categoryId, anchor, radius, targets,
+        startX: pointerX, startY: pointerY, armed: false, selected: null,
+        readyAt: performance.now() + (animate ? 180 : 0),
+        categoryName: category.categoryName, previewName, previewDetail };
+    playHapticFeedback("purchaseSelection");
+    playSoundFeedback("purchaseSelection");
+}
+
+function updateQuickPurchaseBranchSelection(event) {
+    const branch = quickPurchaseBranch;
+    if (!branch) return;
+    const { clientX: x, clientY: y } = event;
+    const atParent = Math.hypot(x - branch.anchor.x, y - branch.anchor.y) <= branch.radius;
+    if (!branch.armed && !atParent && event.type !== "pointerup" &&
+        Math.hypot(x - branch.startX, y - branch.startY) >= QUICK_PURCHASE_BRANCH_ARM_DISTANCE) {
+        branch.armed = true;
+    }
+    if (branch.armed && atParent) {
+        const categoryId = branch.categoryId;
+        resetQuickPurchaseBranch();
+        quickPurchaseBlockedCategory = categoryId;
+        setQuickPurchaseWheelSelection(null);
+        return;
+    }
+    const target = branch.armed && !atParent && performance.now() >= branch.readyAt
+        ? branch.targets.find(item => pointInQuickPurchaseTarget(x, y, item)) : null;
+    const option = target?.option || null;
+    if (option && branch.selected?.optionId !== option.optionId) {
+        playHapticFeedback("purchaseSelection");
+        playSoundFeedback("purchaseSelection");
+    }
+    if (branch.previewName && branch.previewDetail) {
+        branch.previewName.textContent = option?.name || branch.categoryName;
+        branch.previewDetail.textContent = option
+            ? `${formatCurrency(option.price)} · Release to record` : "Slide to a purchase";
+    }
+    branch.selected = option;
+    selectedQuickPurchase = option;
+    for (const item of branch.targets) item.tile.classList.toggle("selected", item === target);
 }
 
 function updateQuickPurchaseWheelSelection(event) {
-
     const gesture = quickPurchaseGesture;
-
     if (!gesture || !gesture.longPress) return;
-
-    const movement = Math.hypot(
-
-        event.clientX - gesture.startX,
-
-        event.clientY - gesture.startY
-
-    );
-
-    // Require deliberate movement before selecting.
-
+    if (quickPurchaseBranch) {
+        updateQuickPurchaseBranchSelection(event);
+        return;
+    }
+    const movement = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
     if (movement < QUICK_PURCHASE_SELECTION_MOVEMENT) {
-
+        clearQuickPurchaseBranchHover();
+        quickPurchaseBlockedCategory = null;
         setQuickPurchaseWheelSelection(null);
-
         return;
-
     }
-
-const undoPurchase =
-    getQuickPurchaseUndoAtPointer(event);
-
-if (undoPurchase) {
-
-    if (!selectedQuickPurchaseUndo) {
-
+    const undoPurchase = getQuickPurchaseUndoAtPointer(event);
+    if (undoPurchase) {
+        clearQuickPurchaseBranchHover();
+        quickPurchaseBlockedCategory = null;
+        if (!selectedQuickPurchaseUndo) setQuickPurchaseWheelSelection(null);
+        setQuickPurchaseUndoSelection(undoPurchase);
+        return;
+    }
+    const item = Array.from(document.querySelectorAll(".quickPurchaseWheelItem")).find(element =>
+        pointInQuickPurchaseCircle(event.clientX, event.clientY, element));
+    if (!item) {
+        clearQuickPurchaseBranchHover();
+        quickPurchaseBlockedCategory = null;
         setQuickPurchaseWheelSelection(null);
-
+        return;
     }
-
-    setQuickPurchaseUndoSelection(undoPurchase);
-
-    return;
-
-}
-
-    const items = document.querySelectorAll(
-        ".quickPurchaseWheelItem"
-    );
-
-    let closestItem = null;
-
-    let closestDistance = Infinity;
-
-    for (const item of items) {
-
-        const bounds = item.getBoundingClientRect();
-
-        const centerX = bounds.left + bounds.width / 2;
-
-        const centerY = bounds.top + bounds.height / 2;
-
-        const distance = Math.hypot(
-
-            event.clientX - centerX,
-
-            event.clientY - centerY
-
-        );
-
-        // Compensate for the selected icon's enlargement.
-
-        const radius = bounds.width / (
-            item.classList.contains("selected")
-                ? 2.24
-                : 2
-        );
-
-        if (
-            distance <= radius &&
-            distance < closestDistance
-        ) {
-
-            closestItem = item;
-
-            closestDistance = distance;
-
+    const category = getQuickPurchaseCategoryDetails().find(detail => detail.categoryId === item.dataset.categoryId);
+    if (!category) {
+        clearQuickPurchaseBranchHover();
+        setQuickPurchaseWheelSelection(null);
+        return;
+    }
+    if (quickPurchaseBlockedCategory && quickPurchaseBlockedCategory !== category.categoryId) quickPurchaseBlockedCategory = null;
+    if (quickPurchaseBranchHover?.categoryId === category.categoryId) {
+        quickPurchaseBranchHover.x = event.clientX;
+        quickPurchaseBranchHover.y = event.clientY;
+        return;
+    }
+    clearQuickPurchaseBranchHover();
+    showQuickPurchaseCategoryPreview(category, item, !category.options.length ? "No shortcuts" :
+        quickPurchaseBlockedCategory === category.categoryId ? "Move away" : "Hold to expand");
+    if (!category.options.length || quickPurchaseBlockedCategory === category.categoryId || event.type === "pointerup") return;
+    const hover = { categoryId: category.categoryId, x: event.clientX, y: event.clientY, gesture };
+    quickPurchaseBranchHover = hover;
+    quickPurchaseBranchTimer = setTimeout(() => {
+        if (quickPurchaseGesture !== gesture || quickPurchaseBranchHover !== hover ||
+            !gesture.longPress || document.hidden || !pointInQuickPurchaseCircle(hover.x, hover.y, item)) {
+            clearQuickPurchaseBranchHover();
+            return;
         }
-
-    }
-
-    if (!closestItem) {
-
-        setQuickPurchaseWheelSelection(null);
-
-        return;
-
-    }
-
-    const shortcut = getQuickPurchaseDetails().find(
-        item =>
-            item.categoryId === closestItem.dataset.categoryId &&
-            item.optionId === closestItem.dataset.optionId
-    );
-
-    setQuickPurchaseWheelSelection(shortcut || null);
-
+        const currentCategory = getQuickPurchaseCategoryDetails().find(detail => detail.categoryId === hover.categoryId);
+        if (currentCategory?.options.length) openQuickPurchaseBranch(currentCategory, item, hover.x, hover.y);
+        else clearQuickPurchaseBranchHover();
+    }, QUICK_PURCHASE_BRANCH_DWELL);
 }
+
 
 function setQuickPurchaseWheelSelection(shortcut) {
 
@@ -18910,6 +19728,8 @@ document.getElementById(
 
     }
 
+    center.classList.remove("categoryPreview");
+
     center.classList.toggle(
         "hasSelection",
         Boolean(shortcut)
@@ -18963,13 +19783,13 @@ function recordSelectedQuickPurchase(shortcut) {
 
     try {
 
-        previousReference = localStorage.getItem(
+        previousReference = buckUpStorage.getItem(
             QUICK_PURCHASE_UNDO_STORAGE_KEY
         );
 
         if (previousReference !== null) {
 
-            localStorage.removeItem(
+            buckUpStorage.removeItem(
                 QUICK_PURCHASE_UNDO_STORAGE_KEY
             );
 
@@ -19024,7 +19844,7 @@ function recordSelectedQuickPurchase(shortcut) {
 
             try {
 
-                localStorage.setItem(
+                buckUpStorage.setItem(
                     QUICK_PURCHASE_UNDO_STORAGE_KEY,
                     previousReference
                 );
@@ -19122,7 +19942,7 @@ function clearQuickPurchaseConfirmation() {
 
 
     button.querySelector(":scope > span")
-        .textContent = "Quick Purchase";
+        .textContent = "Tap for settings\nHold for Purchase";
 
 }
 
@@ -19200,7 +20020,7 @@ function showQuickPurchaseConfirmation(purchase) {
         quickPurchaseConfirmationTimer = setTimeout(() => {
 
         transitionQuickPurchaseLabel(
-            "Quick Purchase"
+            "Tap for settings\nHold for Purchase"
         );
 
         quickPurchaseConfirmationTimer = null;
@@ -19301,7 +20121,7 @@ function rememberLastQuickPurchase(purchase) {
 
     try {
 
-        localStorage.setItem(
+        buckUpStorage.setItem(
             QUICK_PURCHASE_UNDO_STORAGE_KEY,
             JSON.stringify(reference)
         );
@@ -19328,7 +20148,7 @@ function clearLastQuickPurchase() {
 
     try {
 
-        localStorage.removeItem(
+        buckUpStorage.removeItem(
             QUICK_PURCHASE_UNDO_STORAGE_KEY
         );
 
@@ -19349,7 +20169,7 @@ function getLastQuickPurchase() {
     try {
 
         const reference = JSON.parse(
-            localStorage.getItem(
+            buckUpStorage.getItem(
                 QUICK_PURCHASE_UNDO_STORAGE_KEY
             )
         );
@@ -19763,7 +20583,7 @@ function showQuickPurchaseUndoConfirmation(purchase) {
     quickPurchaseConfirmationTimer = setTimeout(() => {
 
         transitionQuickPurchaseLabel(
-            "Quick Purchase"
+            "Tap for settings\nHold for Purchase"
         );
 
         quickPurchaseConfirmationTimer = null;
@@ -20231,6 +21051,2636 @@ function playQuickPurchaseWheelClosing() {
 
 }
 
+
+
+async function sendBuckUpSignInLink(event) {
+
+    event.preventDefault();
+
+    const email = document
+        .getElementById("accountEmailInput")
+        .value.trim();
+
+    const button =
+        document.getElementById("accountSignInButton");
+
+    const message =
+        document.getElementById("accountSignInMessage");
+
+    if (!email || button.disabled) return;
+
+    button.disabled = true;
+
+    message.textContent = "Requesting sign-in link...";
+
+    try {
+
+        const { error } =
+            await buckUpSupabase.auth.signInWithOtp({
+
+                email: email,
+
+                options: {
+
+                    emailRedirectTo:
+                        window.location.origin +
+                        window.location.pathname,
+
+                    shouldCreateUser: true
+
+                }
+
+            });
+
+        if (error) throw error;
+
+        message.textContent =
+            "Request successful. Check your email.";
+
+    } catch (error) {
+
+        message.textContent =
+            "Unable to request a sign-in link. Please try again later.";
+
+    } finally {
+
+        button.disabled = false;
+
+    }
+
+}
+
+async function ensureBuckUpAccount(expectedUserId) {
+
+    try {
+
+        const { data, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (authError) throw authError;
+
+        if (!data.user || data.user.id !== expectedUserId) {
+            return false;
+        }
+
+        const { error } =
+            await buckUpSupabase
+                .from("buck_up_accounts")
+                .upsert(
+                    { user_id: data.user.id },
+                    {
+                        onConflict: "user_id",
+                        ignoreDuplicates: true
+                    }
+                );
+
+        if (error) throw error;
+
+        return true;
+
+    } catch (error) {
+
+        console.warn("Buck Up account registration failed.");
+
+        return false;
+
+    }
+
+}
+
+if (buckUpSupabase) {
+
+    buckUpSupabase.auth.onAuthStateChange((event, session) => {
+
+        if (
+    (session?.user?.id ?? null) !== buckUpStartupUserId
+) {
+    return;
+}
+
+        setTimeout(() => {
+
+            if (
+                session?.user &&
+                (
+                    event === "INITIAL_SESSION" ||
+                    event === "SIGNED_IN"
+                )
+            ) {
+
+                ensureBuckUpAccount(session.user.id);
+
+            }
+
+            if (
+                event === "INITIAL_SESSION" ||
+                event === "SIGNED_IN" ||
+                event === "SIGNED_OUT" ||
+                event === "USER_UPDATED"
+            ) {
+
+                const activeScreen =
+                    document.querySelector(".screen.active");
+
+                if (activeScreen?.id === "accountScreen") {
+
+                    refreshBuckUpAccountScreen();
+
+                }
+
+            }
+
+        }, 0);
+
+    });
+
+}
+
+async function checkBuckUpCloudStorage() {
+
+    const { data, error } =
+        await buckUpSupabase.auth.getUser();
+
+    if (
+        error ||
+        !data.user ||
+        data.user.id !== buckUpStartupUserId
+    ) {
+        console.warn("Account verification required.");
+        return;
+    }
+
+    const tables = [
+        "buck_up_daily_categories",
+        "buck_up_purchase_options",
+        "buck_up_daily_purchases",
+        "buck_up_daily_allowance_history",
+        "buck_up_no_spend_days",
+        "buck_up_recurring_expenses",
+        "buck_up_recurring_expense_history",
+        "buck_up_otp_settings",
+        "buck_up_otp_allowance_history",
+        "buck_up_otp_purchases",
+        "buck_up_quick_purchase_config",
+        "buck_up_accounting_metadata"
+    ];
+
+    const results = await Promise.all(
+        tables.map(async table => {
+
+            const { count, error } =
+                await buckUpSupabase
+                    .from(table)
+                    .select("user_id", {
+                        count: "exact",
+                        head: true
+                    })
+                    .eq("user_id", data.user.id);
+
+            return {
+                table,
+                connected: !error,
+                records: count
+            };
+
+        })
+    );
+
+    console.table(results);
+
+}
+
+function buildBuckUpDailyConfiguration() {
+
+    const userId = buckUpStartupUserId;
+
+    if (!userId) {
+        throw new Error("Account required.");
+    }
+
+    const categories = [];
+    const purchaseOptions = [];
+
+    dailyCategories.forEach((category, index) => {
+
+        const history = dailyCategoryHistory[category.id];
+
+        if (!history) {
+            throw new Error("Missing category history.");
+        }
+
+        categories.push({
+            user_id: userId,
+            category_id: category.id,
+            name: category.name,
+            monthly_allowance_cents: category.monthlyAllowance,
+            sort_order: index,
+            created_date: history.createdDate,
+            deleted_date: null
+        });
+
+        category.purchaseOptions.forEach((option, optionIndex) => {
+
+            purchaseOptions.push({
+                user_id: userId,
+                category_id: category.id,
+                option_id: option.id,
+                name: option.name,
+                price_cents: option.price,
+                sort_order: optionIndex,
+                deleted_at: null
+            });
+
+        });
+
+    });
+
+    // Preserve deleted category history.
+
+    for (const [id, history] of Object.entries(dailyCategoryHistory)) {
+
+        if (dailyCategories.some(category => category.id === id)) {
+            continue;
+        }
+
+        if (!history.deletedDate) {
+            throw new Error("Inconsistent category history.");
+        }
+
+        categories.push({
+            user_id: userId,
+            category_id: id,
+            name: history.name,
+            monthly_allowance_cents: null,
+            sort_order: 0,
+            created_date: history.createdDate,
+            deleted_date: history.deletedDate
+        });
+
+    }
+
+    return { categories, purchaseOptions };
+
+}
+
+function buildBuckUpDailyHistory() {
+
+    const userId = buckUpStartupUserId;
+
+    if (!userId) {
+        throw new Error("Account required.");
+    }
+
+    const purchases = [];
+    const noSpendDays = [];
+    const allowanceHistory = [];
+
+    for (const [date, categories] of Object.entries(dailyActivity)) {
+
+        for (const [categoryId, activity] of Object.entries(categories)) {
+
+            activity.purchases.forEach(purchase => {
+
+                purchases.push({
+                    user_id: userId,
+                    purchase_id: purchase.id,
+                    category_id: categoryId,
+                    option_id: purchase.optionId,
+                    name: purchase.name,
+                    price_cents: purchase.price,
+                    purchase_date: date,
+                    recorded_at: purchase.timestamp,
+                    deleted_at: null
+                });
+
+            });
+
+            if (activity.noSpend) {
+
+                noSpendDays.push({
+                    user_id: userId,
+                    category_id: categoryId,
+                    activity_date: date,
+                    no_spend: true
+                });
+
+            }
+
+        }
+
+    }
+
+    for (const [month, categories] of Object.entries(dailyAllowanceHistory)) {
+
+        for (const [categoryId, record] of Object.entries(categories)) {
+
+            allowanceHistory.push({
+                user_id: userId,
+                category_id: categoryId,
+                allowance_month: month + "-01",
+                category_name: record.name,
+                allowance_cents: record.allowance,
+                deleted_at: null
+            });
+
+        }
+
+    }
+
+    return {
+        purchases,
+        noSpendDays,
+        allowanceHistory
+    };
+
+}
+
+function buildBuckUpCloudSnapshot() {
+
+    const userId = buckUpStartupUserId;
+
+    if (!userId) {
+        throw new Error("Account required.");
+    }
+
+    const daily = buildBuckUpDailyConfiguration();
+    const history = buildBuckUpDailyHistory();
+
+    const recurringExpenses = [];
+    const recurringHistory = [];
+
+    // Monthly and yearly expenses.
+
+    for (const [frequency, expenses, snapshots] of [
+        ["monthly", monthlyExpenses, monthlyExpenseHistory],
+        ["yearly", yearlyExpenses, yearlyExpenseHistory]
+    ]) {
+
+        expenses.forEach((expense, index) => {
+
+            recurringExpenses.push({
+                user_id: userId,
+                expense_id: expense.id,
+                frequency,
+                name: expense.name,
+                price_cents: expense.price,
+                sort_order: index,
+                deleted_at: null
+            });
+
+        });
+
+        for (const [period, records] of Object.entries(snapshots)) {
+
+            for (const [id, record] of Object.entries(records)) {
+
+                recurringHistory.push({
+                    user_id: userId,
+                    expense_id: id,
+                    frequency,
+                    period_start:
+                        frequency === "monthly"
+                            ? period + "-01"
+                            : period + "-01-01",
+                    expense_name: record.name,
+                    price_cents: record.price,
+                    deleted_at: null
+                });
+
+            }
+
+        }
+
+    }
+
+const archivedExpenses = new Map();
+
+for (const record of recurringHistory) {
+
+    const active = recurringExpenses.some(expense =>
+        expense.expense_id === record.expense_id &&
+        expense.frequency === record.frequency
+    );
+
+    if (active) continue;
+
+    const key = record.frequency + ":" + record.expense_id;
+
+    const previous = archivedExpenses.get(key);
+
+    if (!previous || record.period_start > previous.period_start) {
+
+        archivedExpenses.set(key, record);
+
+    }
+
+}
+
+for (const record of archivedExpenses.values()) {
+
+    recurringExpenses.push({
+        user_id: userId,
+        expense_id: record.expense_id,
+        frequency: record.frequency,
+        name: record.expense_name,
+        price_cents: null,
+        sort_order: 0,
+        deleted_at: "1970-01-01T00:00:00.000Z"
+    });
+
+}
+
+    return {
+
+        buck_up_daily_categories: daily.categories,
+
+        buck_up_purchase_options: daily.purchaseOptions,
+
+        buck_up_daily_purchases: history.purchases,
+
+        buck_up_no_spend_days: history.noSpendDays,
+
+        buck_up_daily_allowance_history: history.allowanceHistory,
+
+        buck_up_recurring_expenses: recurringExpenses,
+
+        buck_up_recurring_expense_history: recurringHistory,
+
+        buck_up_otp_settings: [{
+            user_id: userId,
+            regular_allowance_cents: otpAllowanceSettings.regularAllowance,
+            last_processed_month: otpAllowanceSettings.lastProcessedMonth
+                ? otpAllowanceSettings.lastProcessedMonth + "-01"
+                : null
+        }],
+
+        buck_up_otp_allowance_history:
+            Object.entries(otpAllowanceHistory).map(([month, allowance]) => ({
+                user_id: userId,
+                allowance_month: month + "-01",
+                allowance_cents: allowance,
+                deleted_at: null
+            })),
+
+        buck_up_otp_purchases: otpPurchases.map(purchase => ({
+            user_id: userId,
+            purchase_id: purchase.id,
+            name: purchase.name,
+            price_cents: purchase.price,
+            purchase_date: purchase.date,
+            deleted_at: null
+        })),
+
+        buck_up_quick_purchase_config: [{
+            user_id: userId,
+            shortcuts: getQuickPurchases()
+        }],
+
+        buck_up_accounting_metadata: [{
+            user_id: userId,
+            snapshot_index: buildBuckUpSnapshotIndex(),
+            last_processed_allowance_month: lastProcessedAllowanceMonth
+                ? lastProcessedAllowanceMonth + "-01"
+                : null,
+            last_processed_expense_month: lastProcessedExpenseMonth
+                ? lastProcessedExpenseMonth + "-01"
+                : null,
+            last_processed_expense_year: lastProcessedExpenseYear
+                ? Number(lastProcessedExpenseYear)
+                : null
+        }]
+
+    };
+
+}
+
+async function uploadBuckUpInitialSnapshot() {
+
+    try {
+
+        const { data: authData, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            authError ||
+            !authData.user ||
+            authData.user.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        const backup = createBuckUpBackup();
+
+        if (!validateBuckUpBackupHistory(backup).valid) {
+            throw new Error("Local data validation failed.");
+        }
+
+        const snapshot = buildBuckUpCloudSnapshot();
+
+        const fingerprint =
+            await getBuckUpFinancialFingerprint(backup);
+
+        const preparedFingerprint =
+            await getBuckUpFinancialFingerprint(
+                buildBuckUpBackupFromCloud(snapshot)
+            );
+
+        if (fingerprint !== preparedFingerprint) {
+            throw new Error("Prepared financial data does not match.");
+        }
+
+        if (!confirm(
+            "Set up cloud synchronization for your Buck Up account?"
+        )) {
+            return false;
+        }
+
+        if (document.body.inert) return false;
+
+        const { data, error } =
+            await buckUpSupabase.rpc(
+                "buck_up_initial_upload",
+                { p_snapshot: snapshot }
+            );
+
+        if (error) throw error;
+
+        // Verify the first upload.
+
+        const verification =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (verification.error) throw verification.error;
+
+        const cloudFingerprint =
+            await getBuckUpFinancialFingerprint(
+                buildBuckUpBackupFromCloud(verification.data)
+            );
+
+        if (fingerprint !== cloudFingerprint) {
+            throw new Error("Cloud verification failed.");
+        }
+
+        if (document.body.inert) return false;
+
+        saveBuckUpSyncBaseline(
+            backup,
+            Number(
+                verification.data.buck_up_accounting_metadata[0].revision
+            ),
+            fingerprint
+        );
+
+        return true;
+
+    } catch (error) {
+
+        console.warn(error.message);
+
+        return false;
+
+    }
+
+}
+
+function buildBuckUpBackupFromCloud(cloud) {
+
+    const userId = buckUpStartupUserId;
+
+    if (!userId) {
+        throw new Error("Account required.");
+    }
+
+    function rows(table) {
+
+        const records = cloud?.[table];
+
+        if (
+            !Array.isArray(records) ||
+            records.some(record => record?.user_id !== userId)
+        ) {
+            throw new Error("Invalid cloud data: " + table);
+        }
+
+        return records;
+
+    }
+
+    const categoryHistory = Object.create(null);
+    const activity = Object.create(null);
+    const allowances = Object.create(null);
+
+    const categoryRows = rows("buck_up_daily_categories");
+    const optionRows = rows("buck_up_purchase_options");
+
+    // Daily categories and historical category information.
+
+    for (const row of categoryRows) {
+
+        categoryHistory[row.category_id] = {
+            name: row.name,
+            createdDate: row.created_date,
+            deletedDate: row.deleted_date
+        };
+
+    }
+
+    const categories = categoryRows
+        .filter(row => !row.deleted_date)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map(row => ({
+            id: row.category_id,
+            name: row.name,
+            monthlyAllowance: row.monthly_allowance_cents,
+
+            purchaseOptions: optionRows
+                .filter(option =>
+                    option.category_id === row.category_id &&
+                    !option.deleted_at
+                )
+                .sort((a, b) => a.sort_order - b.sort_order)
+                .map(option => ({
+                    id: option.option_id,
+                    name: option.name,
+                    price: option.price_cents
+                }))
+        }));
+
+    // Daily spending history.
+
+    function getActivity(date, categoryId) {
+
+        if (!categoryHistory[categoryId]) {
+            throw new Error("Missing historical category.");
+        }
+
+        activity[date] ??= Object.create(null);
+
+        activity[date][categoryId] ??= {
+            categoryName: categoryHistory[categoryId].name,
+            noSpend: false,
+            purchases: []
+        };
+
+        return activity[date][categoryId];
+
+    }
+
+    for (const row of rows("buck_up_daily_purchases")) {
+
+        if (row.deleted_at) continue;
+
+        getActivity(row.purchase_date, row.category_id)
+            .purchases.push({
+                id: row.purchase_id,
+                optionId: row.option_id,
+                name: row.name,
+                price: row.price_cents,
+                timestamp: new Date(row.recorded_at).toISOString()
+            });
+
+    }
+
+    for (const row of rows("buck_up_no_spend_days")) {
+
+        if (row.no_spend) {
+
+            getActivity(row.activity_date, row.category_id)
+                .noSpend = true;
+
+        }
+
+    }
+
+    for (const row of rows("buck_up_daily_allowance_history")) {
+
+        if (row.deleted_at) continue;
+
+        const month = row.allowance_month.slice(0, 7);
+
+        allowances[month] ??= Object.create(null);
+
+        allowances[month][row.category_id] = {
+            name: row.category_name,
+            allowance: row.allowance_cents
+        };
+
+    }
+
+    // Monthly and yearly expenses.
+
+    const recurring = rows("buck_up_recurring_expenses");
+    const recurringHistory = rows("buck_up_recurring_expense_history");
+
+    function getExpenses(frequency) {
+
+        return recurring
+            .filter(row =>
+                row.frequency === frequency &&
+                !row.deleted_at
+            )
+            .sort((a, b) => a.sort_order - b.sort_order)
+            .map(row => ({
+                id: row.expense_id,
+                name: row.name,
+                price: row.price_cents
+            }));
+
+    }
+
+    function getExpenseHistory(frequency) {
+
+        const result = Object.create(null);
+
+        for (const row of recurringHistory) {
+
+            if (row.frequency !== frequency || row.deleted_at) continue;
+
+            const period = row.period_start.slice(
+                0, frequency === "monthly" ? 7 : 4
+            );
+
+            result[period] ??= Object.create(null);
+
+            result[period][row.expense_id] = {
+                name: row.expense_name,
+                price: row.price_cents
+            };
+
+        }
+
+        return result;
+
+    }
+
+    // One-time purchases and account configuration.
+
+    const otpSettings = rows("buck_up_otp_settings")[0];
+    const metadata = rows("buck_up_accounting_metadata")[0];
+    const quickConfig = rows("buck_up_quick_purchase_config")[0];
+
+    if (!otpSettings || !metadata || !quickConfig) {
+        throw new Error("Incomplete cloud snapshot.");
+    }
+
+    const otpHistory = Object.create(null);
+
+    for (const row of rows("buck_up_otp_allowance_history")) {
+
+        if (!row.deleted_at) {
+
+            otpHistory[row.allowance_month.slice(0, 7)] =
+                row.allowance_cents;
+
+        }
+
+    }
+
+    const oneTimePurchases = rows("buck_up_otp_purchases")
+        .filter(row => !row.deleted_at)
+        .map(row => ({
+            id: row.purchase_id,
+            name: row.name,
+            price: row.price_cents,
+            date: row.purchase_date
+        }));
+
+        const index = metadata.snapshot_index || {};
+
+const monthlyHistory = getExpenseHistory("monthly");
+const yearlyHistory = getExpenseHistory("yearly");
+
+for (const month of index.dailyAllowanceMonths || []) {
+
+    allowances[month] ??= Object.create(null);
+
+}
+
+for (const month of index.monthlyExpenseMonths || []) {
+
+    monthlyHistory[month] ??= Object.create(null);
+
+}
+
+for (const year of index.yearlyExpenseYears || []) {
+
+    yearlyHistory[year] ??= Object.create(null);
+
+}
+
+const dailyOrder = new Map(
+    (index.dailyPurchaseOrder || []).map((id, position) =>
+        [id, position]
+    )
+);
+
+const otpOrder = new Map(
+    (index.otpPurchaseOrder || []).map((id, position) =>
+        [id, position]
+    )
+);
+
+for (const day of Object.values(activity)) {
+
+    for (const record of Object.values(day)) {
+
+        record.purchases.sort((a, b) =>
+            (dailyOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+            (dailyOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
+            a.timestamp.localeCompare(b.timestamp)
+        );
+
+    }
+
+}
+
+oneTimePurchases.sort((a, b) =>
+    (otpOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+    (otpOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
+    a.date.localeCompare(b.date)
+);
+
+    return {
+        format: "buck-up-backup",
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+
+        data: {
+
+            dailyCategories: JSON.stringify(categories),
+            dailyCategoryHistory: JSON.stringify(categoryHistory),
+            dailyActivity: JSON.stringify(activity),
+            dailyAllowanceHistory: JSON.stringify(allowances),
+
+            monthlyExpenses: JSON.stringify(getExpenses("monthly")),
+            monthlyExpenseHistory: JSON.stringify(monthlyHistory),
+
+            yearlyExpenses: JSON.stringify(getExpenses("yearly")),
+            yearlyExpenseHistory: JSON.stringify(yearlyHistory),
+
+            otpAllowanceSettings: JSON.stringify({
+                regularAllowance: otpSettings.regular_allowance_cents,
+                lastProcessedMonth:
+                    otpSettings.last_processed_month?.slice(0, 7) ?? null
+            }),
+
+            otpAllowanceHistory: JSON.stringify(otpHistory),
+            otpPurchases: JSON.stringify(oneTimePurchases),
+
+            quickPurchases: JSON.stringify(quickConfig.shortcuts),
+
+            lastProcessedAllowanceMonth:
+                metadata.last_processed_allowance_month?.slice(0, 7) ?? null,
+
+            lastProcessedExpenseMonth:
+                metadata.last_processed_expense_month?.slice(0, 7) ?? null,
+
+            lastProcessedExpenseYear:
+                metadata.last_processed_expense_year === null
+                    ? null
+                    : String(metadata.last_processed_expense_year),
+
+            appPreferences: buckUpStorage.getItem("appPreferences")
+
+        }
+    };
+
+}
+
+function buildBuckUpSnapshotIndex() {
+
+    return {
+
+        dailyAllowanceMonths:
+            Object.keys(dailyAllowanceHistory),
+
+        monthlyExpenseMonths:
+            Object.keys(monthlyExpenseHistory),
+
+        yearlyExpenseYears:
+            Object.keys(yearlyExpenseHistory),
+
+        dailyPurchaseOrder:
+            Object.values(dailyActivity).flatMap(day =>
+                Object.values(day).flatMap(activity =>
+                    activity.purchases.map(purchase => purchase.id)
+                )
+            ),
+
+        otpPurchaseOrder:
+            otpPurchases.map(purchase => purchase.id)
+
+    };
+
+}
+
+async function restoreBuckUpCloudSnapshot(requireEmptyDevice = false) {
+
+    try {
+
+        const { data: authData, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            authError ||
+            !authData.user ||
+            authData.user.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        const { data, error } =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (error) throw error;
+
+        const backup = buildBuckUpBackupFromCloud(data);
+
+        const validation = validateBuckUpBackupHistory(backup);
+
+        if (!validation.valid) {
+            throw new Error(validation.message);
+        }
+
+        const fingerprint =
+            await getBuckUpFinancialFingerprint(backup);
+
+        if (document.body.inert) return false;
+
+        if (requireEmptyDevice && hasBuckUpLocalFinancialData()) {
+            throw new Error("Existing local financial data detected.");
+        }
+
+        if (!confirm(
+            "Restore cloud data to this device? " +
+            "This will replace this account's local financial data."
+        )) {
+            return false;
+        }
+
+        if (requireEmptyDevice && hasBuckUpLocalFinancialData()) {
+            throw new Error("Local data changed during restoration.");
+        }
+
+        document.body.inert = true;
+
+        backup.data.appPreferences =
+            buckUpStorage.getItem("appPreferences");
+
+        const result = applyBuckUpBackup(backup);
+
+        if (result === "success") {
+
+            try {
+
+                saveBuckUpSyncBaseline(
+                    backup,
+                    Number(data.buck_up_accounting_metadata[0].revision),
+                    fingerprint
+                );
+
+                alert("Cloud data restored successfully!");
+
+            } catch (error) {
+
+                alert("Cloud data restored, but sync setup needs to be retried.");
+
+            }
+
+            window.location.reload();
+
+            return true;
+
+        } else if (result === "blocked") {
+
+            document.body.inert = false;
+
+            alert("Restore blocked. No data changed.");
+
+        } else {
+
+            alert("Restore unsuccessful. Reloading for recovery.");
+
+            window.location.reload();
+
+        }
+
+        return false;
+
+    } catch (error) {
+
+        console.warn("Cloud restore failed:", error.message);
+
+        alert("Unable to restore cloud data.");
+
+        return false;
+
+    }
+
+}
+
+async function getBuckUpFinancialFingerprint(backup) {
+
+    const financial = {};
+
+    const arrayKeys = [
+        "dailyCategories",
+        "monthlyExpenses",
+        "yearlyExpenses",
+        "otpPurchases",
+        "quickPurchases"
+    ];
+
+    for (const key of BUCK_UP_STORAGE_KEYS.financialData) {
+
+        let fallback = {};
+
+        if (arrayKeys.includes(key)) {
+
+            fallback = [];
+
+        } else if (key === "otpAllowanceSettings") {
+
+            fallback = {
+                regularAllowance: null,
+                lastProcessedMonth: null
+            };
+
+        }
+
+        financial[key] = JSON.parse(
+            backup.data[key] ?? JSON.stringify(fallback)
+        );
+
+    }
+
+    for (const key of BUCK_UP_STORAGE_KEYS.accountingMetadata) {
+
+        financial[key] = backup.data[key] ?? null;
+
+    }
+
+    function normalize(value) {
+
+        if (Array.isArray(value)) {
+            return value.map(normalize);
+        }
+
+        if (value && typeof value === "object") {
+
+            return Object.fromEntries(
+                Object.keys(value).sort().map(key =>
+                    [key, normalize(value[key])]
+                )
+            );
+
+        }
+
+        return value;
+
+    }
+
+    const encoded = new TextEncoder().encode(
+        JSON.stringify(normalize(financial))
+    );
+
+    const hash = await crypto.subtle.digest("SHA-256", encoded);
+
+    return Array.from(new Uint8Array(hash))
+        .map(byte => byte.toString(16).padStart(2, "0"))
+        .join("");
+
+}
+
+async function establishBuckUpSyncBaseline() {
+
+    const { data: authData, error: authError } =
+        await buckUpSupabase.auth.getUser();
+
+    if (
+        authError ||
+        !authData.user ||
+        authData.user.id !== buckUpStartupUserId
+    ) {
+        console.warn("Account verification failed.");
+        return false;
+    }
+
+    const { data, error } =
+        await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+    if (error) {
+        console.error(error.message);
+        return false;
+    }
+
+    const localBackup = createBuckUpBackup();
+    const cloudBackup = buildBuckUpBackupFromCloud(data);
+
+    if (
+        !validateBuckUpBackupHistory(localBackup).valid ||
+        !validateBuckUpBackupHistory(cloudBackup).valid
+    ) {
+        console.warn("Financial data validation failed.");
+        return false;
+    }
+
+    const localFingerprint =
+        await getBuckUpFinancialFingerprint(localBackup);
+
+    const cloudFingerprint =
+        await getBuckUpFinancialFingerprint(cloudBackup);
+
+    if (localFingerprint !== cloudFingerprint) {
+
+        console.warn("Local and cloud data differ.");
+        return false;
+
+    }
+
+    const revision =
+        Number(data.buck_up_accounting_metadata[0].revision);
+
+    if (!Number.isSafeInteger(revision) || revision < 1) {
+        return false;
+    }
+
+    if (document.body.inert) return false;
+
+   saveBuckUpSyncBaseline(
+    localBackup,
+    revision,
+    localFingerprint
+);
+
+    console.log("Synchronization baseline established.");
+
+    return true;
+
+}
+
+async function getBuckUpSyncStatus() {
+
+    const { data: authData, error: authError } =
+        await buckUpSupabase.auth.getUser();
+
+    if (
+        authError ||
+        !authData.user ||
+        authData.user.id !== buckUpStartupUserId
+    ) {
+        return "accountUnavailable";
+    }
+
+    const { data, error } =
+        await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+    if (error) {
+        return "cloudUnavailable";
+    }
+
+    const metadata = data.buck_up_accounting_metadata[0];
+
+    if (!metadata) {
+        return Object.values(data).every(rows => rows.length === 0)
+            ? "initialUploadRequired"
+            : "incompleteCloudData";
+    }
+
+    const baseline = JSON.parse(
+        buckUpStorage.getItem("cloudSyncState") || "null"
+    );
+
+    const localFingerprint =
+        await getBuckUpFinancialFingerprint(createBuckUpBackup());
+
+    const cloudFingerprint =
+        await getBuckUpFinancialFingerprint(
+            buildBuckUpBackupFromCloud(data)
+        );
+
+    if (localFingerprint === cloudFingerprint) {
+        return "upToDate";
+    }
+
+    if (!baseline) {
+        return "baselineRequired";
+    }
+
+    const localChanged =
+        localFingerprint !== baseline.fingerprint;
+
+    const cloudChanged =
+        cloudFingerprint !== baseline.fingerprint;
+
+    if (localChanged && cloudChanged) {
+        return "conflictDetected";
+    }
+
+    if (localChanged) {
+        return "uploadRequired";
+    }
+
+    return "downloadRequired";
+
+}
+
+let buckUpSyncUploading = false;
+
+async function syncBuckUpUpload() {
+
+    if (buckUpSyncUploading || !buckUpStartupUserId) {
+        return false;
+    }
+
+    buckUpSyncUploading = true;
+
+    try {
+
+        const { data: authData, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            authError ||
+            authData.user?.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        const baseline = JSON.parse(
+            buckUpStorage.getItem("cloudSyncState") || "null"
+        );
+
+        if (!baseline) {
+            throw new Error("Synchronization baseline required.");
+        }
+
+        const { data: cloud, error: readError } =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (readError) throw readError;
+
+        const backup = createBuckUpBackup();
+
+        if (!validateBuckUpBackupHistory(backup).valid) {
+            throw new Error("Local data validation failed.");
+        }
+
+        const snapshot = buildBuckUpCloudSnapshot();
+
+        const localFingerprint =
+            await getBuckUpFinancialFingerprint(backup);
+
+        const preparedFingerprint =
+            await getBuckUpFinancialFingerprint(
+                buildBuckUpBackupFromCloud(snapshot)
+            );
+
+        const cloudFingerprint =
+            await getBuckUpFinancialFingerprint(
+                buildBuckUpBackupFromCloud(cloud)
+            );
+
+        if (preparedFingerprint !== localFingerprint) {
+            throw new Error("Prepared data does not match local data.");
+        }
+
+        if (cloudFingerprint !== baseline.fingerprint) {
+            throw new Error("Cloud data has changed. Upload blocked.");
+        }
+
+        if (document.body.inert) return false;
+
+        const { data, error } =
+            await buckUpSupabase.rpc(
+                "buck_up_sync_snapshot",
+                {
+                    p_expected_cloud: cloud,
+                    p_snapshot: snapshot
+                }
+            );
+
+        if (error) throw error;
+
+        // Verify the committed cloud data.
+
+        const verification =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (verification.error) throw verification.error;
+
+        const verifiedFingerprint =
+            await getBuckUpFinancialFingerprint(
+                buildBuckUpBackupFromCloud(verification.data)
+            );
+
+        const revision =
+            Number(verification.data.buck_up_accounting_metadata[0].revision);
+
+        if (
+            verifiedFingerprint !== localFingerprint ||
+            revision !== Number(data.revision)
+        ) {
+            throw new Error("Cloud verification failed.");
+        }
+
+        if (document.body.inert) return false;
+
+        saveBuckUpSyncBaseline(
+    backup,
+    revision,
+    localFingerprint
+);
+
+        console.log("Financial data synchronized successfully.");
+
+        return true;
+
+    } catch (error) {
+
+        console.warn(error.message);
+
+        return false;
+
+    } finally {
+
+        buckUpSyncUploading = false;
+
+    }
+
+}
+
+async function syncBuckUpDownload(automatic = false) {
+
+    try {
+
+        const { data: authData, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            authError ||
+            !authData.user ||
+            authData.user.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        const baseline = JSON.parse(
+            buckUpStorage.getItem("cloudSyncState") || "null"
+        );
+
+        if (!baseline) {
+            throw new Error("Synchronization baseline required.");
+        }
+
+        const { data, error } =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (error) throw error;
+
+        const localBackup = createBuckUpBackup();
+        const cloudBackup = buildBuckUpBackupFromCloud(data);
+
+        if (!validateBuckUpBackupHistory(cloudBackup).valid) {
+            throw new Error("Invalid cloud data.");
+        }
+
+        const localFingerprint =
+            await getBuckUpFinancialFingerprint(localBackup);
+
+        const cloudFingerprint =
+            await getBuckUpFinancialFingerprint(cloudBackup);
+
+        if (localFingerprint !== baseline.fingerprint) {
+            throw new Error("Unsynchronized local changes. Download blocked.");
+        }
+
+        const keys = [
+            ...BUCK_UP_STORAGE_KEYS.financialData,
+            ...BUCK_UP_STORAGE_KEYS.accountingMetadata
+        ];
+
+        if (keys.some(key =>
+            buckUpStorage.getItem(key) !== localBackup.data[key]
+        )) {
+            throw new Error("Local data changed during synchronization.");
+        }
+
+        if (document.body.inert) return false;
+
+        if (automatic && !canBuckUpAutoDownload()) {
+    return false;
+}
+
+        document.body.inert = true;
+
+        // Preserve current device preferences.
+
+        cloudBackup.data.appPreferences =
+            buckUpStorage.getItem("appPreferences");
+
+        const result = applyBuckUpBackup(cloudBackup);
+
+        if (result === "success") {
+
+            try {
+
+                saveBuckUpSyncBaseline(
+    cloudBackup,
+    Number(data.buck_up_accounting_metadata[0].revision),
+    cloudFingerprint
+);
+
+            } finally {
+
+                window.location.reload();
+
+            }
+
+            return true;
+
+        }
+
+        if (result === "blocked") {
+
+            document.body.inert = false;
+
+        } else {
+
+            window.location.reload();
+
+        }
+
+        return false;
+
+    } catch (error) {
+
+        console.warn(error.message);
+
+        return false;
+
+    }
+
+}
+
+let buckUpSyncIndicatorChecking = false;
+
+async function updateBuckUpSyncIndicator() {
+
+    const indicator =
+        document.getElementById("accountSyncIndicator");
+
+    if (
+        !indicator ||
+        !buckUpStartupUserId ||
+        document.hidden ||
+        document.body.inert ||
+        document.querySelector(".screen.active")?.id !== "accountScreen" ||
+        document.getElementById("accountSyncContainer").hidden
+    ) {
+        return;
+    }
+
+    function display(text) {
+
+        if (indicator.textContent !== text) {
+            indicator.textContent = text;
+        }
+
+    }
+
+    if (!navigator.onLine) {
+        display("🟠 Offline — changes saved locally");
+        return;
+    }
+
+    if (buckUpSyncBusy) {
+        display("🔵 Synchronizing...");
+        return;
+    }
+
+    if (Date.now() < buckUpAutoSyncRetryAt) {
+        display("🔴 Synchronization requires attention");
+        return;
+    }
+
+    if (buckUpSyncIndicatorChecking) return;
+
+    buckUpSyncIndicatorChecking = true;
+
+    try {
+
+        const baseline = JSON.parse(
+            buckUpStorage.getItem("cloudSyncState") || "null"
+        );
+
+        if (!baseline?.fingerprint) {
+            display("🟡 Synchronization setup required");
+            return;
+        }
+
+        const fingerprint =
+            await getBuckUpFinancialFingerprint(
+                createBuckUpBackup()
+            );
+
+        if (!navigator.onLine) {
+            display("🟠 Offline — changes saved locally");
+        } else if (buckUpSyncBusy) {
+            display("🔵 Synchronizing...");
+        } else if (fingerprint === baseline.fingerprint) {
+            display("🟢 Synchronized");
+        } else {
+            display("🟡 Changes awaiting synchronization");
+        }
+
+    } catch (error) {
+
+        display("🔴 Synchronization requires attention");
+
+    } finally {
+
+        buckUpSyncIndicatorChecking = false;
+
+    }
+
+}
+
+function updateBuckUpSyncDisplay() {
+
+    const state = JSON.parse(
+        buckUpStorage.getItem("cloudSyncState") || "null"
+    );
+
+    document.getElementById("accountSyncStatus").textContent =
+        state?.lastSyncedAt
+            ? "Last synchronized: " +
+                new Date(state.lastSyncedAt).toLocaleString()
+            : "Not yet synchronized";
+
+}
+
+
+async function syncBuckUpNow() {
+
+    const button =
+        document.getElementById("accountSyncButton");
+
+    const message =
+        document.getElementById("accountSyncStatus");
+
+    if (button.disabled || buckUpSyncBusy) return;
+
+buckUpSyncBusy = true;
+
+    button.disabled = true;
+
+    message.textContent = "Synchronizing...";
+
+    try {
+
+        const status = await getBuckUpSyncStatus();
+
+        switch (status) {
+
+            case "initialUploadRequired":
+
+    message.textContent =
+        await uploadBuckUpInitialSnapshot()
+            ? "Cloud synchronization is ready!"
+            : "Cloud setup was not completed.";
+
+    break;
+
+    case "baselineRequired":
+
+    if (hasBuckUpLocalFinancialData()) {
+
+        message.textContent =
+            "Local and cloud data both exist. No data overwritten.";
+
+    } else {
+
+        if (!(await restoreBuckUpCloudSnapshot(true))) {
+
+            message.textContent = "Cloud restore not completed.";
+
+        }
+
+    }
+
+    break;
+
+            case "upToDate":
+
+                if (await establishBuckUpSyncBaseline()) {
+                    message.textContent = "Everything is up to date!";
+                }
+
+                break;
+
+            case "uploadRequired":
+
+                message.textContent =
+                    await syncBuckUpUpload()
+                        ? "Synchronization successful!"
+                        : "Unable to upload changes.";
+
+                break;
+
+            case "downloadRequired":
+
+                if (!(await syncBuckUpDownload())) {
+                    message.textContent = "Unable to download changes.";
+                }
+
+                break;
+
+            case "conflictDetected":
+
+    if (!(await mergeBuckUpConflict())) {
+
+        message.textContent =
+            "Changes could not be merged. No cloud data overwritten.";
+
+    }
+
+    break;
+
+            default:
+
+                message.textContent =
+                    "Synchronization unavailable. Account setup required.";
+
+        }
+
+    } catch (error) {
+
+        message.textContent = "Synchronization failed. Please try again.";
+
+    } finally {
+
+        buckUpSyncBusy = false;
+        button.disabled = false;
+
+    }
+
+}
+
+function saveBuckUpSyncBaseline(backup, revision, fingerprint) {
+
+    const keys = [
+        ...BUCK_UP_STORAGE_KEYS.financialData,
+        ...BUCK_UP_STORAGE_KEYS.accountingMetadata
+    ];
+
+    const baseData = {};
+
+    for (const key of keys) {
+
+        baseData[key] = backup.data[key] ?? null;
+
+    }
+
+    buckUpStorage.setItem(
+        "cloudSyncState",
+        JSON.stringify({
+            cloudRevision: revision,
+            fingerprint: fingerprint,
+            lastSyncedAt: new Date().toISOString(),
+            baseData: baseData
+        })
+    );
+
+}
+
+function mergeBuckUpFinancialBackups(base, local, cloud) {
+
+    function normalize(value) {
+
+        if (Array.isArray(value)) {
+            return value.map(normalize);
+        }
+
+        if (value && typeof value === "object") {
+
+            return Object.fromEntries(
+                Object.keys(value).sort().map(key =>
+                    [key, normalize(value[key])]
+                )
+            );
+
+        }
+
+        return value;
+
+    }
+
+    function equal(a, b) {
+
+        return JSON.stringify(normalize(a)) ===
+               JSON.stringify(normalize(b));
+
+    }
+
+    function mergeValue(original, first, second, label) {
+
+        if (equal(first, second)) return first;
+        if (equal(original, first)) return second;
+        if (equal(original, second)) return first;
+
+        throw new Error("Conflicting changes: " + label);
+
+    }
+
+    function read(source, key) {
+
+        if (BUCK_UP_STORAGE_KEYS.accountingMetadata.includes(key)) {
+            return source.data[key] ?? null;
+        }
+
+        let fallback = {};
+
+        if ([
+            "dailyCategories", "monthlyExpenses", "yearlyExpenses",
+            "otpPurchases", "quickPurchases"
+        ].includes(key)) {
+
+            fallback = [];
+
+        } else if (key === "otpAllowanceSettings") {
+
+            fallback = {
+                regularAllowance: null,
+                lastProcessedMonth: null
+            };
+
+        }
+
+        return JSON.parse(
+            source.data[key] ?? JSON.stringify(fallback)
+        );
+
+    }
+
+    function mergePurchases(original, first, second) {
+
+        const baseMap = new Map(original.map(p => [p.id, p]));
+        const localMap = new Map(first.map(p => [p.id, p]));
+        const cloudMap = new Map(second.map(p => [p.id, p]));
+
+        const ids = new Set([
+            ...baseMap.keys(),
+            ...localMap.keys(),
+            ...cloudMap.keys()
+        ]);
+
+        const existing = [];
+        const added = [];
+
+        for (const id of ids) {
+
+            const purchase = mergeValue(
+                baseMap.get(id),
+                localMap.get(id),
+                cloudMap.get(id),
+                "purchase"
+            );
+
+            if (!purchase) continue;
+
+            (baseMap.has(id) ? existing : added).push(purchase);
+
+        }
+
+        added.sort((a, b) =>
+            String(a.timestamp ?? a.date)
+                .localeCompare(String(b.timestamp ?? b.date)) ||
+            a.id.localeCompare(b.id)
+        );
+
+        return [...existing, ...added];
+
+    }
+
+    const merged = {};
+
+    // Merge settings, categories and accounting histories.
+
+    for (const key of [
+        ...BUCK_UP_STORAGE_KEYS.financialData,
+        ...BUCK_UP_STORAGE_KEYS.accountingMetadata
+    ]) {
+
+        if (key === "dailyActivity" || key === "otpPurchases") {
+            continue;
+        }
+
+        const value = mergeValue(
+            read(base, key),
+            read(local, key),
+            read(cloud, key),
+            key
+        );
+
+        merged[key] =
+            BUCK_UP_STORAGE_KEYS.accountingMetadata.includes(key)
+                ? value
+                : JSON.stringify(value);
+
+    }
+
+    // Merge individual daily purchases.
+
+    const originalActivity = read(base, "dailyActivity");
+    const localActivity = read(local, "dailyActivity");
+    const cloudActivity = read(cloud, "dailyActivity");
+
+    const history = JSON.parse(merged.dailyCategoryHistory);
+
+    const activity = Object.create(null);
+
+    const dates = new Set([
+        ...Object.keys(originalActivity),
+        ...Object.keys(localActivity),
+        ...Object.keys(cloudActivity)
+    ]);
+
+    for (const date of dates) {
+
+        const original = originalActivity[date] || {};
+        const first = localActivity[date] || {};
+        const second = cloudActivity[date] || {};
+
+        const ids = new Set([
+            ...Object.keys(original),
+            ...Object.keys(first),
+            ...Object.keys(second)
+        ]);
+
+        for (const id of ids) {
+
+            const purchases = mergePurchases(
+                original[id]?.purchases || [],
+                first[id]?.purchases || [],
+                second[id]?.purchases || []
+            );
+
+            const noSpend = mergeValue(
+                original[id]?.noSpend ?? false,
+                first[id]?.noSpend ?? false,
+                second[id]?.noSpend ?? false,
+                "no-spend declaration"
+            );
+
+            if (noSpend && purchases.length) {
+                throw new Error("Conflicting no-spend declaration.");
+            }
+
+            if (!noSpend && !purchases.length) continue;
+
+            if (!history[id]) {
+                throw new Error("Missing historical category.");
+            }
+
+            activity[date] ??= Object.create(null);
+
+            activity[date][id] = {
+                categoryName: history[id].name,
+                noSpend,
+                purchases
+            };
+
+        }
+
+    }
+
+    merged.dailyActivity = JSON.stringify(activity);
+
+    // Merge one-time purchases.
+
+    merged.otpPurchases = JSON.stringify(
+        mergePurchases(
+            read(base, "otpPurchases"),
+            read(local, "otpPurchases"),
+            read(cloud, "otpPurchases")
+        )
+    );
+
+    merged.appPreferences = local.data.appPreferences;
+
+    return {
+        format: "buck-up-backup",
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+        data: merged
+    };
+
+}
+
+async function mergeBuckUpConflict() {
+
+    try {
+
+        const { data: authData, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            authError ||
+            !authData.user ||
+            authData.user.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        const baseline = JSON.parse(
+            buckUpStorage.getItem("cloudSyncState") || "null"
+        );
+
+        if (!baseline?.baseData) {
+            throw new Error("Merge baseline unavailable.");
+        }
+
+        const { data, error } =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (error) throw error;
+
+        const local = createBuckUpBackup();
+        const cloud = buildBuckUpBackupFromCloud(data);
+
+        const base = {
+            ...local,
+            data: {
+                ...baseline.baseData,
+                appPreferences: local.data.appPreferences
+            }
+        };
+
+        for (const backup of [base, local, cloud]) {
+
+            if (!validateBuckUpBackupHistory(backup).valid) {
+                throw new Error("Merge data validation failed.");
+            }
+
+        }
+
+        if (
+            await getBuckUpFinancialFingerprint(base) !==
+            baseline.fingerprint
+        ) {
+            throw new Error("Invalid merge baseline.");
+        }
+
+        const cloudFingerprint =
+            await getBuckUpFinancialFingerprint(cloud);
+
+        const merged =
+            mergeBuckUpFinancialBackups(base, local, cloud);
+
+        if (!validateBuckUpBackupHistory(merged).valid) {
+            throw new Error("Merged financial data is invalid.");
+        }
+
+        if (document.body.inert) return false;
+
+        if (!confirm(
+            "Compatible changes found on both devices. " +
+            "Combine them without discarding either device's purchases?"
+        )) {
+            return false;
+        }
+
+        const keys = [
+            ...BUCK_UP_STORAGE_KEYS.financialData,
+            ...BUCK_UP_STORAGE_KEYS.accountingMetadata
+        ];
+
+        if (keys.some(key =>
+            buckUpStorage.getItem(key) !== local.data[key]
+        )) {
+            throw new Error("Local data changed during merging.");
+        }
+
+        document.body.inert = true;
+
+        merged.data.appPreferences =
+            buckUpStorage.getItem("appPreferences");
+
+        const result = applyBuckUpBackup(merged);
+
+        if (result === "success") {
+
+            try {
+
+                saveBuckUpSyncBaseline(
+                    cloud,
+                    Number(data.buck_up_accounting_metadata[0].revision),
+                    cloudFingerprint
+                );
+
+            } finally {
+
+                window.location.reload();
+
+            }
+
+            return true;
+
+        }
+
+        if (result === "blocked") {
+
+            document.body.inert = false;
+
+        } else {
+
+            window.location.reload();
+
+        }
+
+        return false;
+
+    } catch (error) {
+
+        console.warn(error.message);
+
+        alert("Unable to merge changes safely.");
+
+        return false;
+
+    }
+
+}
+
+function hasBuckUpLocalFinancialData() {
+
+    return (
+        dailyCategories.length > 0 ||
+        Object.keys(dailyCategoryHistory).length > 0 ||
+        Object.keys(dailyActivity).length > 0 ||
+        monthlyExpenses.length > 0 ||
+        yearlyExpenses.length > 0 ||
+        otpPurchases.length > 0 ||
+        otpAllowanceSettings.regularAllowance !== null ||
+        Object.keys(otpAllowanceHistory).length > 0 ||
+        getQuickPurchases().length > 0 ||
+
+        [
+            dailyAllowanceHistory,
+            monthlyExpenseHistory,
+            yearlyExpenseHistory
+        ].some(history =>
+            Object.values(history).some(period =>
+                Object.keys(period).length > 0
+            )
+        )
+    );
+
+}
+
+function createBuckUpGuestBackup() {
+
+    const guestStorage = createBuckUpStorage();
+
+    if (
+        guestStorage.getItem(BUCK_UP_RESTORE_JOURNAL_KEY) !== null
+    ) {
+        throw new Error("Guest data recovery required.");
+    }
+
+    const keys = [
+        ...BUCK_UP_STORAGE_KEYS.financialData,
+        ...BUCK_UP_STORAGE_KEYS.accountingMetadata,
+        ...BUCK_UP_STORAGE_KEYS.devicePreferences
+    ];
+
+    const data = {};
+
+    for (const key of keys) {
+
+        data[key] = guestStorage.getItem(key);
+
+    }
+
+    return {
+        format: "buck-up-backup",
+        schemaVersion: 1,
+        createdAt: new Date().toISOString(),
+        data
+    };
+
+}
+
+
+function hasBuckUpBackupFinancialData(backup) {
+
+    const read = (key, fallback) =>
+        JSON.parse(
+            backup.data[key] ?? JSON.stringify(fallback)
+        );
+
+    return (
+        read("dailyCategories", []).length > 0 ||
+        Object.keys(read("dailyCategoryHistory", {})).length > 0 ||
+        Object.keys(read("dailyActivity", {})).length > 0 ||
+        read("monthlyExpenses", []).length > 0 ||
+        read("yearlyExpenses", []).length > 0 ||
+        read("otpPurchases", []).length > 0 ||
+        read("quickPurchases", []).length > 0 ||
+        read("otpAllowanceSettings", {
+            regularAllowance: null
+        }).regularAllowance !== null ||
+
+        Object.keys(read("otpAllowanceHistory", {})).length > 0 ||
+
+        [
+            "dailyAllowanceHistory",
+            "monthlyExpenseHistory",
+            "yearlyExpenseHistory"
+        ].some(key =>
+            Object.values(read(key, {})).some(period =>
+                Object.keys(period).length > 0
+            )
+        )
+    );
+
+}
+
+function updateBuckUpGuestImportDisplay() {
+
+    const container =
+        document.getElementById("accountGuestImportContainer");
+
+    container.hidden = true;
+
+    try {
+
+        if (
+            buckUpStartupUserId &&
+            !hasBuckUpLocalFinancialData() &&
+            hasBuckUpBackupFinancialData(createBuckUpGuestBackup())
+        ) {
+            container.hidden = false;
+        }
+
+    } catch (error) {
+
+        console.warn("Guest import unavailable.");
+
+    }
+
+}
+
+
+async function importBuckUpGuestData() {
+
+    const button =
+        document.getElementById("accountGuestImportButton");
+
+    if (button.disabled) return;
+
+    button.disabled = true;
+
+    try {
+
+        const { data: authData, error: authError } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            authError ||
+            !authData.user ||
+            authData.user.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        if (hasBuckUpLocalFinancialData()) {
+            throw new Error("This account already contains financial data.");
+        }
+
+        const guest = createBuckUpGuestBackup();
+
+        if (
+            !validateBuckUpBackupHistory(guest).valid ||
+            !hasBuckUpBackupFinancialData(guest)
+        ) {
+            throw new Error("No valid guest financial data found.");
+        }
+
+        const { data: cloud, error } =
+            await buckUpSupabase.rpc("buck_up_read_snapshot");
+
+        if (error) throw error;
+
+        let cloudBackup = null;
+        let cloudFingerprint = null;
+
+        if (!Object.values(cloud).every(rows => rows.length === 0)) {
+
+            cloudBackup = buildBuckUpBackupFromCloud(cloud);
+
+            if (
+                !validateBuckUpBackupHistory(cloudBackup).valid ||
+                hasBuckUpBackupFinancialData(cloudBackup)
+            ) {
+                throw new Error("This account already has cloud financial data.");
+            }
+
+            cloudFingerprint =
+                await getBuckUpFinancialFingerprint(cloudBackup);
+
+        }
+
+        if (document.body.inert) return;
+
+        if (!confirm(
+            "Copy your guest financial history into this account? " +
+            "Your original guest data will be retained."
+        )) return;
+
+        if (hasBuckUpLocalFinancialData()) {
+            throw new Error("Local account data has changed.");
+        }
+
+        document.body.inert = true;
+
+        guest.data.appPreferences =
+            buckUpStorage.getItem("appPreferences");
+
+        const result = applyBuckUpBackup(guest);
+
+        if (result === "success") {
+
+            try {
+
+                if (cloudBackup) {
+
+                    saveBuckUpSyncBaseline(
+                        cloudBackup,
+                        Number(
+                            cloud.buck_up_accounting_metadata[0].revision
+                        ),
+                        cloudFingerprint
+                    );
+
+                } else {
+
+                    buckUpStorage.removeItem("cloudSyncState");
+
+                }
+
+                alert("Guest data imported successfully!");
+
+            } finally {
+
+                window.location.reload();
+
+            }
+
+        } else if (result === "blocked") {
+
+            document.body.inert = false;
+
+            alert("Import blocked. No data changed.");
+
+        } else {
+
+            window.location.reload();
+
+        }
+
+    } catch (error) {
+
+        alert(error.message);
+
+    } finally {
+
+        button.disabled = false;
+
+    }
+
+}
+
+let buckUpSyncBusy = false;
+let buckUpAutoSyncRetryAt = 0;
+
+let buckUpNextCloudCheckAt = 0;
+let buckUpLastInteractionAt = Date.now();
+
+function markBuckUpInteraction() {
+
+    buckUpLastInteractionAt = Date.now();
+
+}
+
+document.addEventListener("pointerdown", markBuckUpInteraction, true);
+document.addEventListener("keydown", markBuckUpInteraction, true);
+
+
+function canBuckUpAutoDownload() {
+
+    return (
+        !document.hidden &&
+        !document.body.inert &&
+        document.querySelector(".screen.active")?.id === "homeScreen" &&
+        !document.body.classList.contains("globalMenuOpen") &&
+        quickPurchaseGesture === null &&
+        document.getElementById("quickPurchaseWheelOverlay").hidden &&
+        Date.now() - buckUpLastInteractionAt >= 5000
+    );
+
+}
+
+async function checkBuckUpAutomaticSync() {
+
+    if (
+        !buckUpStartupUserId ||
+        !navigator.onLine ||
+        document.hidden ||
+        document.body.inert ||
+        buckUpSyncBusy ||
+        Date.now() < buckUpAutoSyncRetryAt
+    ) {
+        return;
+    }
+
+    buckUpSyncBusy = true;
+
+    try {
+
+        const baseline = JSON.parse(
+            buckUpStorage.getItem("cloudSyncState") || "null"
+        );
+
+        if (!baseline?.baseData) return;
+
+        const fingerprint =
+            await getBuckUpFinancialFingerprint(
+                createBuckUpBackup()
+            );
+
+        if (fingerprint === baseline.fingerprint) {
+
+    if (
+        !canBuckUpAutoDownload() ||
+        Date.now() < buckUpNextCloudCheckAt
+    ) {
+        return;
+    }
+
+    buckUpNextCloudCheckAt = Date.now() + 30000;
+
+    const { data, error } = await buckUpSupabase
+        .from("buck_up_accounting_metadata")
+        .select("revision")
+        .eq("user_id", buckUpStartupUserId)
+        .maybeSingle();
+
+    if (
+        error ||
+        !data ||
+        Number(data.revision) === baseline.cloudRevision
+    ) {
+        return;
+    }
+
+}
+
+        const status = await getBuckUpSyncStatus();
+
+        if (status === "uploadRequired") {
+
+            const success = await syncBuckUpUpload();
+
+            if (success) {
+
+                buckUpAutoSyncRetryAt = 0;
+
+                const activeScreen =
+                    document.querySelector(".screen.active");
+
+                if (activeScreen?.id === "accountScreen") {
+                    updateBuckUpSyncDisplay();
+                }
+
+            } else {
+
+                buckUpAutoSyncRetryAt = Date.now() + 60000;
+
+            }
+
+            } else if (status === "downloadRequired") {
+
+    if (canBuckUpAutoDownload()) {
+
+        await syncBuckUpDownload(true);
+
+    }
+
+        } else if (status === "upToDate") {
+
+            await establishBuckUpSyncBaseline();
+
+        } else {
+
+            buckUpAutoSyncRetryAt = Date.now() + 60000;
+
+        }
+
+    } catch (error) {
+
+        buckUpAutoSyncRetryAt = Date.now() + 60000;
+
+    } finally {
+
+        buckUpSyncBusy = false;
+
+    }
+
+}
+
+async function signInBuckUpWithPassword(event) {
+
+    event.preventDefault();
+
+    const emailInput =
+        document.getElementById("accountEmailInput");
+
+    const passwordInput =
+        document.getElementById("accountPasswordInput");
+
+    const button =
+        document.getElementById("accountSignInButton");
+
+    const message =
+        document.getElementById("accountSignInMessage");
+
+    if (button.disabled) return;
+
+    button.disabled = true;
+
+    message.textContent = "Signing in...";
+
+    try {
+
+        const { error } =
+            await buckUpSupabase.auth.signInWithPassword({
+                email: emailInput.value.trim(),
+                password: passwordInput.value
+            });
+
+        if (error) throw error;
+
+        message.textContent = "Signed in! Loading account...";
+
+    } catch (error) {
+
+        message.textContent =
+            "Unable to sign in. Check your email and password.";
+
+    } finally {
+
+        passwordInput.value = "";
+        button.disabled = false;
+
+    }
+
+}
+
+function toggleBuckUpPasswordForm() {
+
+    const form =
+        document.getElementById("accountPasswordFormContainer");
+
+    form.hidden = !form.hidden;
+
+    if (form.hidden) {
+
+        form.querySelector("form").reset();
+
+        document.getElementById("changePasswordMessage")
+            .textContent = "";
+
+    }
+
+}
+
+
+async function changeBuckUpPassword(event) {
+
+    event.preventDefault();
+
+    const current = document.getElementById("currentPasswordInput");
+    const next = document.getElementById("newPasswordInput");
+    const confirmPassword = document.getElementById("confirmPasswordInput");
+
+    const button = document.getElementById("changePasswordButton");
+    const message = document.getElementById("changePasswordMessage");
+
+    if (button.disabled) return;
+
+    if (next.value.length < 12) {
+
+        message.textContent =
+            "Use at least 12 characters for your new password.";
+
+        return;
+
+    }
+
+    if (next.value !== confirmPassword.value) {
+
+        message.textContent = "Passwords do not match.";
+
+        return;
+
+    }
+
+    if (next.value === current.value) {
+
+        message.textContent = "Choose a different password.";
+
+        return;
+
+    }
+
+    button.disabled = true;
+    message.textContent = "Verifying current password...";
+
+    try {
+
+        const { data, error } =
+            await buckUpSupabase.auth.getUser();
+
+        if (
+            error ||
+            !data.user?.email ||
+            data.user.id !== buckUpStartupUserId
+        ) {
+            throw new Error("Account verification failed.");
+        }
+
+        const verification =
+            await buckUpSupabase.auth.signInWithPassword({
+                email: data.user.email,
+                password: current.value
+            });
+
+        if (
+            verification.error ||
+            verification.data.user?.id !== buckUpStartupUserId
+        ) {
+
+            message.textContent = "Unable to verify current password.";
+            return;
+
+        }
+
+        if (document.body.inert) return;
+
+        message.textContent = "Updating password...";
+
+        const result =
+            await buckUpSupabase.auth.updateUser({
+                password: next.value
+            });
+
+        if (result.error) throw result.error;
+
+        message.textContent = "Password changed successfully!";
+
+    } catch (error) {
+
+        message.textContent = "Unable to change password. Please try again.";
+
+    } finally {
+
+        current.value = "";
+        next.value = "";
+        confirmPassword.value = "";
+
+        button.disabled = false;
+
+    }
+
+}
+
+
+setInterval(checkBuckUpAutomaticSync, 10000);
+
+setInterval(updateBuckUpSyncIndicator, 2000);
+
+document.addEventListener("visibilitychange", () => {
+
+    if (!document.hidden) {
+        checkBuckUpAutomaticSync();
+    }
+
+});
+
+window.addEventListener("online", checkBuckUpAutomaticSync);
+
 updateHapticCompatibilityNote();
 
 /* ========================================
@@ -20342,4 +23792,4 @@ window.addEventListener(
 );
 
 initializeDailyCategoryHistory();
-
+document.body.inert = false;

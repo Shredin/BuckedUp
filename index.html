@@ -2,6 +2,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+
+    <link rel="icon" type="image/png" href="./icon-192-v2.png">
     <script>
     try {
 
@@ -23,7 +25,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buck Up</title>
-    <link rel="stylesheet" href="style.css?v=14">
+    <link rel="stylesheet" href="style.css?v=16">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -36,7 +38,7 @@
 </head>
 
     
-<body>
+<body inert>
 
     <!-- Animated Snow Background -->
 <div id="snowBackground" aria-hidden="true"></div>
@@ -131,6 +133,11 @@ aria-controls="globalMenuPanel"
                 alt="">
             <span>Quick Purchases</span>
         </button>
+
+        <button onclick="openAccountScreen()">
+    <span class="globalMenuSymbol">👤</span>
+    <span>Account</span>
+</button>
 
        <button onclick="openSettingsScreen()">
     <span class="globalMenuSymbol">⚙</span>
@@ -262,7 +269,8 @@ aria-controls="globalMenuPanel"
 
 </div>
 
-            <span>Quick Purchase</span>
+            <span>Tap for settings
+Hold for Purchase</span>
 
                 </button>
 
@@ -295,7 +303,7 @@ aria-controls="globalMenuPanel"
     <h1>Quick Purchases</h1>
 
     <div id="quickPurchaseManagementCount">
-        0/8 shortcuts configured
+        0/8 categories configured
     </div>
 
     <div class="quickPurchaseInstructions">
@@ -306,8 +314,7 @@ aria-controls="globalMenuPanel"
             draggable="false">
 
         <p>
-            Configure shortcuts for your most frequent
-            daily purchases.
+            Choose up to eight categories, with up to eight purchase shortcuts each.
         </p>
 
     </div>
@@ -328,7 +335,7 @@ aria-controls="globalMenuPanel"
     type="button"
     onclick="openQuickPurchaseAddScreen()">
 
-    + Add Quick Purchase
+    + Add Category
 
 </button>
 
@@ -336,12 +343,10 @@ aria-controls="globalMenuPanel"
 
     <div id="quickPurchaseEmptyMessage" hidden>
 
-        <h2>No Quick Purchases Yet</h2>
+        <h2>No Quick Purchase Categories Yet</h2>
 
         <p>
-    Add your first Quick Purchase using the button above.
-    You can also configure shortcuts from your
-    Daily Expense purchase option settings.
+    Add a category above to choose its wheel icon and purchase shortcuts.
 </p>
 
     </div>
@@ -360,7 +365,7 @@ aria-controls="globalMenuPanel"
 
 <section id="quickPurchaseAddScreen" class="screen">
 
-    <h1>Add Quick Purchase</h1>
+    <h1>Add Category</h1>
 
     <p class="quickPurchaseSelectionDescription">
 
@@ -399,10 +404,11 @@ aria-controls="globalMenuPanel"
 
     <div id="quickPurchaseOptionSelectionList"
         class="quickPurchaseSelectionList"></div>
+    <div id="quickPurchaseOptionEmptyMessage" class="quickPurchaseSelectionMessage" role="status"></div>
 
     <button
         class="backButton"
-        onclick="showQuickPurchaseCategorySelection()">
+        onclick="openQuickPurchaseEditScreen(newQuickPurchaseCategoryId)">
 
         Back
 
@@ -432,7 +438,7 @@ aria-controls="globalMenuPanel"
 
     <button
         class="backButton"
-        onclick="showQuickPurchaseOptionSelection()">
+        onclick="backFromQuickPurchaseNewIconSelection()">
 
         Back
 
@@ -452,7 +458,7 @@ aria-controls="globalMenuPanel"
 
         <div id="quickPurchaseEditIcon"></div>
 
-        <p>Price per Purchase</p>
+        <p>Purchase shortcuts</p>
 
         <div id="quickPurchaseEditPrice"></div>
 
@@ -482,19 +488,26 @@ aria-controls="globalMenuPanel"
 
     </div>
 
+    <h3>Purchase Shortcuts</h3>
+    <div id="quickPurchaseCategoryOptionsList"></div>
+    <p id="quickPurchaseCategoryOptionsEmpty">No purchase shortcuts yet.</p>
+    <button id="addManagedQuickPurchaseOptionButton" class="addExpenseButton" type="button"
+        onclick="openManagedQuickPurchaseOptionSelection()">
+        + Add Purchase Shortcut
+    </button>
+
     <button
         id="removeManagedQuickPurchaseButton"
         type="button"
         onclick="removeManagedQuickPurchase()">
 
-        Remove Shortcut
+        Remove Category Shortcut
 
     </button>
 
     <p class="purchaseManagementNote">
 
-        Removing a shortcut does not delete the
-        purchase option or its spending history.
+        Removing a category shortcut does not delete the daily category, its purchases or spending history.
 
     </p>
 
@@ -507,6 +520,122 @@ aria-controls="globalMenuPanel"
 
         Back
 
+    </button>
+
+</section>
+
+<!-- Account Screen -->
+
+<section id="accountScreen" class="screen">
+
+    <h1>Account</h1>
+
+    <p id="accountStatus">Checking account...</p>
+
+    <p id="accountEmail"></p>
+
+    <div id="accountSyncContainer" hidden>
+
+        <div id="accountGuestImportContainer" hidden>
+
+    <button id="accountGuestImportButton"
+        onclick="importBuckUpGuestData()">
+        Import Guest Data
+    </button>
+
+</div>
+
+<p id="accountSyncIndicator" role="status">
+    Checking synchronization...
+</p>
+
+    <p id="accountSyncStatus" role="status"></p>
+
+    <button id="accountSyncButton" onclick="syncBuckUpNow()">
+        Sync Now
+    </button>
+
+</div>
+
+    <div id="accountSignInContainer" hidden>
+
+    <form onsubmit="signInBuckUpWithPassword(event)">
+
+    <input
+        id="accountEmailInput"
+        type="email"
+        placeholder="Email address"
+        autocomplete="username"
+        required>
+
+    <input
+        id="accountPasswordInput"
+        type="password"
+        placeholder="Password"
+        autocomplete="current-password"
+        required>
+
+    <button id="accountSignInButton" type="submit">
+        Sign In
+    </button>
+
+    <p id="accountSignInMessage" role="status"></p>
+
+</form>
+
+</div>
+
+<div id="accountPasswordContainer" hidden>
+
+    <button type="button" onclick="toggleBuckUpPasswordForm()">
+        Change Password
+    </button>
+
+    <div id="accountPasswordFormContainer" hidden>
+
+        <form onsubmit="changeBuckUpPassword(event)">
+
+            <input id="currentPasswordInput"
+                type="password"
+                placeholder="Current password"
+                autocomplete="current-password"
+                required>
+
+            <input id="newPasswordInput"
+                type="password"
+                placeholder="New password"
+                autocomplete="new-password"
+                minlength="12"
+                required>
+
+            <input id="confirmPasswordInput"
+                type="password"
+                placeholder="Confirm new password"
+                autocomplete="new-password"
+                minlength="12"
+                required>
+
+            <button id="changePasswordButton" type="submit">
+                Save Password
+            </button>
+
+            <p id="changePasswordMessage" role="status"></p>
+
+        </form>
+
+    </div>
+
+</div>
+
+    <div id="accountSignOutContainer" hidden>
+    <button onclick="signOutBuckUpAccount()">
+        Sign Out
+    </button>
+</div>
+
+    <button class="backButton"
+        onclick="closeAccountScreen()">
+        Back
     </button>
 
 </section>
@@ -629,15 +758,30 @@ aria-controls="globalMenuPanel"
 
     <div class="settingsGroup">
 
-        <button class="settingsAction" disabled>
-            <span>Export Backup</span>
-            <span>›</span>
-        </button>
+        <button
+    class="settingsAction"
+    onclick="exportBuckUpBackup()">
 
-        <button class="settingsAction" disabled>
-            <span>Restore Backup</span>
-            <span>›</span>
-        </button>
+    <span>Export Backup</span>
+    <span>›</span>
+
+</button>
+
+        <button
+    class="settingsAction"
+    onclick="document.getElementById('backupFileInput').click()">
+
+    <span>Restore Backup</span>
+    <span>›</span>
+
+</button>
+
+<input
+    type="file"
+    id="backupFileInput"
+    accept=".json,application/json"
+    onchange="previewBuckUpBackup(this)"
+    hidden>
 
     </div>
 
@@ -647,6 +791,71 @@ aria-controls="globalMenuPanel"
         onclick="closeSettingsScreen()">
 
         Back
+
+    </button>
+
+</section>
+
+<!-- Backup Restore Preview -->
+
+<section id="backupRestoreScreen" class="screen">
+
+    <h1>Restore Backup</h1>
+
+    <div class="settingsGroup">
+
+        <div class="settingsRow">
+            <span>Backup Date</span>
+            <span id="backupPreviewDate"></span>
+        </div>
+
+        <div class="settingsRow">
+            <span>Daily Categories</span>
+            <span id="backupPreviewCategories"></span>
+        </div>
+
+        <div class="settingsRow">
+            <span>Daily Purchases</span>
+            <span id="backupPreviewDailyPurchases"></span>
+        </div>
+
+        <div class="settingsRow">
+            <span>Monthly Expenses</span>
+            <span id="backupPreviewMonthly"></span>
+        </div>
+
+        <div class="settingsRow">
+            <span>Yearly Expenses</span>
+            <span id="backupPreviewYearly"></span>
+        </div>
+
+        <div class="settingsRow">
+            <span>One-Time Purchases</span>
+            <span id="backupPreviewOTP"></span>
+        </div>
+
+    </div>
+
+    <p class="purchaseManagementNote">
+
+        Restoring this backup will replace your existing
+        financial data.
+
+    </p>
+
+    <button
+    id="confirmBackupRestoreButton"
+    onclick="confirmBuckUpRestore()">
+
+    Restore Backup
+
+</button>
+
+    <button
+        class="backButton"
+        onclick="closeBackupRestorePreview()">
+
+        Cancel
 
     </button>
 
@@ -1115,7 +1324,7 @@ aria-controls="globalMenuPanel"
 
     <!-- Quick Purchase Configuration -->
 
-<div class="quickPurchaseConfigPanel">
+<div id="quickPurchaseConfigPanel" class="quickPurchaseConfigPanel">
 
     <div class="quickPurchaseConfigHeader">
 
@@ -2795,8 +3004,10 @@ aria-controls="globalMenuPanel"
 
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
     <script src="Sortable.min.js"></script>
-<script src="script.js?v=14"></script>
+<script defer src="account-startup.js?v=18"></script>
 
 <!-- Quick Purchase Radial Wheel -->
 

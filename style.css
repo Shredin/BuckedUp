@@ -8390,3 +8390,196 @@ body.globalMenuOpen {
 
 }
 
+
+/* Category-based Quick Purchase */
+#quickPurchaseCategoryOptionsList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 12px 0;
+}
+#quickPurchaseCategoryOptionsList .quickPurchaseManagementRow {
+    gap: 6px;
+    padding: 10px 8px;
+}
+#quickPurchaseCategoryOptionsList .quickPurchaseManagementIcon {
+    width: 30px;
+    font-size: 24px;
+}
+#quickPurchaseCategoryOptionsList .quickPurchaseManagementSettings,
+#quickPurchaseCategoryOptionsList .expenseDragHandle {
+    width: 36px;
+    height: 44px;
+    flex-shrink: 0;
+}
+.quickPurchaseEmptyCategory .quickPurchaseManagementIcon,
+.quickPurchaseWheelItem.quickPurchaseWheelEmpty {
+    opacity: .48;
+    filter: grayscale(1);
+}
+.quickPurchaseWheelCenter.categoryPreview #quickPurchaseWheelPreviewPrice {
+    font-size: 14px;
+    color: var(--theme-text-secondary);
+}
+.quickPurchaseWheelCenter.categoryPreview #quickPurchaseWheelPreviewName {
+    width: 100%;
+    line-height: 1.2;
+}
+
+/* Two-level Quick Purchase wheel */
+#quickPurchaseWheelOverlay.branchActive #quickPurchaseWheel {
+    visibility: hidden;
+}
+#quickPurchaseBranchLayer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.quickPurchaseBranchConnector {
+    position: absolute;
+    height: 2px;
+    background: #38bdf8;
+    opacity: .48;
+    transform-origin: 0 50%;
+}
+.quickPurchaseBranchOption,
+.quickPurchaseBranchAnchor {
+    position: absolute;
+    box-sizing: border-box;
+    background: var(--theme-surface-raised);
+    color: var(--theme-text);
+    border: 1px solid var(--theme-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.quickPurchaseBranchOption {
+    border-radius: 15px;
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px;
+    text-align: center;
+    transition: border-color 100ms ease, background-color 100ms ease, box-shadow 100ms ease;
+}
+.quickPurchaseBranchOption.selected {
+    border: 2px solid #38bdf8;
+    box-shadow: 0 0 14px rgba(56, 189, 248, .65);
+}
+.quickPurchaseBranchIcon {
+    font-size: clamp(16px, calc(var(--branch-size) * .33), 25px);
+    line-height: 1;
+}
+.quickPurchaseBranchName {
+    width: 100%;
+    font-size: clamp(9px, calc(var(--branch-size) * .16), 11px);
+    line-height: 1.05;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.quickPurchaseBranchPrice {
+    font-weight: 700;
+    font-size: clamp(9px, calc(var(--branch-size) * .17), 12px);
+    line-height: 1;
+    color: var(--theme-financial-green);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.quickPurchaseBranchAnchor {
+    border-radius: 50%;
+    font-size: 30px;
+    border: 2px solid #38bdf8;
+    box-shadow: 0 0 12px rgba(56, 189, 248, .5);
+}
+.quickPurchaseBranchBack {
+    position: absolute;
+    bottom: -5px;
+    right: -5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #0284c7;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.branchOpening .quickPurchaseBranchOption {
+    animation: quickPurchaseBranchGrow 160ms ease-out both;
+}
+.branchOpening .quickPurchaseBranchConnector {
+    animation: quickPurchaseBranchConnectorIn 160ms ease-out both;
+}
+@keyframes quickPurchaseBranchGrow {
+    from { transform: translate(var(--branch-start-x), var(--branch-start-y)) scale(.35); opacity: 0; }
+    to { transform: translate(0, 0) scale(1); opacity: 1; }
+}
+@keyframes quickPurchaseBranchConnectorIn {
+    from { opacity: 0; }
+    to { opacity: .48; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .branchOpening .quickPurchaseBranchOption,
+    .branchOpening .quickPurchaseBranchConnector { animation: none; }
+    .quickPurchaseBranchOption { transition: none; }
+}
+.quickPurchaseBranchPreview {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 8px;
+    border-radius: 12px;
+    background: var(--theme-surface);
+    color: var(--theme-text);
+    text-align: center;
+    border: 1px solid var(--theme-border);
+}
+.quickPurchaseBranchPreview strong {
+    font-size: 13px;
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.quickPurchaseBranchPreview span {
+    color: var(--theme-text-secondary);
+    font-size: 11px;
+    line-height: 1.1;
+}
+
+.quickPurchaseBranchConnector {
+    z-index: 0;
+}
+
+.quickPurchaseBranchOption {
+    z-index: 1;
+}
+
+.quickPurchaseBranchOption.selected {
+    z-index: 2;
+}
+
+.quickPurchaseBranchAnchor,
+.quickPurchaseBranchPreview {
+    z-index: 3;
+}
+
+#quickPurchaseButton > span {
+    white-space: pre-line;
+    font-size: 13px;
+}
