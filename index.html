@@ -25,7 +25,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buck Up</title>
-    <link rel="stylesheet" href="style.css?v=16">
+    <link rel="stylesheet" href="style.css?v=21">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -292,7 +292,88 @@ Hold for Purchase</span>
 
     </button>
 
+    <!-- Icon Library -->
+
+<button
+    id="homeLibraryButton"
+    class="homeNavigationButton"
+    type="button"
+    onclick="openIconLibraryScreen()">
+
+    <div class="libraryIconWrapper">
+
+    <img
+        src="assets/icons/library/library.png"
+        alt=""
+        draggable="false">
+
+    <img
+        src="assets/icons/library/library-lift.png"
+        class="libraryLiftFrame animatedIcon"
+        alt=""
+        draggable="false">
+
+        <span
+    id="homeLibraryNewBadge"
+    hidden>
+</span>
+
+</div>
+
+    <span>Library</span>
+
+</button>
+
+<!-- Daily Reward Chest -->
+
+<button
+    id="homeRewardChestButton"
+    class="homeNavigationButton"
+    type="button"
+    onclick="claimBuckUpDailyChest()"
+    disabled>
+
+    <div class="rewardChestIconWrapper rewardChestLoading animatedIcon">
+
+        <img
+            id="homeRewardChestImage"
+            src="assets/icons/chest/chest-closed.png"
+            alt=""
+            draggable="false">
+
+        <div class="rewardChestSeam rewardChestSeamLeft animatedIcon"></div>
+
+        <div class="rewardChestSeam rewardChestSeamRight animatedIcon"></div>
+
+        <div class="rewardChestShimmer animatedIcon"></div>
+
     </div>
+
+    <span>Daily Chest</span>
+
+</button>
+
+    </div>
+
+</section>
+
+<!-- ICON LIBRARY SCREEN -->
+
+<section id="iconLibraryScreen" class="screen">
+
+    <h1>Icon Library</h1>
+
+    <div id="iconLibraryProgress"></div>
+
+    <div id="iconLibraryContents"></div>
+
+    <button
+        class="backButton"
+        onclick="showScreen('homeScreen')">
+
+        Back
+
+    </button>
 
 </section>
 
@@ -3007,7 +3088,7 @@ Hold for Purchase</span>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <script src="Sortable.min.js"></script>
-<script defer src="account-startup.js?v=18"></script>
+<script defer src="account-startup.js?v=20"></script>
 
 <!-- Quick Purchase Radial Wheel -->
 
@@ -3083,6 +3164,43 @@ Hold for Purchase</span>
     </div>
 
 </div>
+
+<dialog id="dailyRewardDialog"
+        aria-labelledby="dailyRewardTitle">
+
+    <h2 id="dailyRewardTitle">Daily Chest</h2>
+
+    <div class="dailyRewardScene">
+
+        <div class="dailyRewardFlash animatedIcon"></div>
+
+        <img
+            id="dailyRewardOpeningImage"
+            class="dailyRewardOpeningChest animatedIcon"
+            src="assets/icons/chest/chest-closed.png"
+            alt=""
+            draggable="false">
+
+        <div id="dailyRewardCards" hidden></div>
+
+    </div>
+
+    <div class="dailyRewardFooter">
+
+        <p id="dailyRewardMessage"></p>
+
+        <button
+            id="dailyRewardContinue"
+            onclick="closeDailyRewardOpening()"
+            hidden>
+
+            Continue
+
+        </button>
+
+    </div>
+
+</dialog>
 
 </body>
 

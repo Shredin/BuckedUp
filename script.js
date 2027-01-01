@@ -111,6 +111,15 @@ function createBuckUpStorage(userId = null) {
 const buckUpStorage =
     createBuckUpStorage(buckUpStartupUserId);
 
+    let buckUpRewardState = null;
+let buckUpRewardStatusLoading = false;
+let buckUpRewardClaimInProgress = false;
+let buckUpRewardAccountReady = false;
+let buckUpRewardViewInProgress = false;
+
+const BUCK_UP_GUEST_REWARD_KEY =
+    "buckUp:guest:rewards:v1";
+
 /* ========================================
    BACKUP RESTORE RECOVERY ENGINE
 ======================================== */
@@ -18112,20 +18121,53 @@ function firstFreeQuickPurchasePosition(items) {
     return null;
 }
 
+let quickPurchaseIconFeedbackTimer = null;
+
+function showQuickPurchaseIconFeedback(message) {
+
+    clearTimeout(quickPurchaseIconFeedbackTimer);
+
+    document.getElementById("quickPurchaseIconFeedback")?.remove();
+
+    const feedback = document.createElement("div");
+
+    feedback.id = "quickPurchaseIconFeedback";
+    feedback.textContent = message;
+    feedback.setAttribute("role", "status");
+
+    document.body.appendChild(feedback);
+
+    quickPurchaseIconFeedbackTimer = setTimeout(() => {
+
+        feedback.remove();
+
+    }, 2000);
+
+}
+
 function setQuickPurchaseCategory(categoryId, iconId) {
     if (!dailyCategories.some(item => item.id === categoryId) ||
-        !QUICK_PURCHASE_ICONS.some(icon => icon.id === iconId) ||
+        !isQuickPurchaseIconUnlocked(iconId) ||
         !isQuickPurchaseCategoryIconAvailable(iconId, categoryId)) return false;
     const config = getQuickPurchaseCategoryConfig();
     const existing = config.find(item => item.categoryId === categoryId);
     if (existing) {
-        existing.iconId = iconId;
+
+    if (existing.iconId === iconId) return true;
+
+    existing.iconId = iconId;
     } else {
         const position = firstFreeQuickPurchasePosition(config);
         if (position === null) return false;
         config.push({ categoryId, iconId, position, options: [] });
     }
-    return saveQuickPurchases(config);
+    const saved = saveQuickPurchases(config);
+
+if (saved) {
+    showQuickPurchaseIconFeedback("✓ Icon equipped");
+}
+
+return saved;
 }
 
 function removeQuickPurchaseCategory(categoryId) {
@@ -18134,20 +18176,29 @@ function removeQuickPurchaseCategory(categoryId) {
 
 function setQuickPurchase(categoryId, optionId, iconId) {
     if (!resolveQuickPurchase({ categoryId, optionId }) ||
-        !QUICK_PURCHASE_ICONS.some(icon => icon.id === iconId) ||
+        !isQuickPurchaseIconUnlocked(iconId) ||
         !isQuickPurchaseIconAvailable(iconId, categoryId, optionId)) return false;
     const config = getQuickPurchaseCategoryConfig();
     const category = config.find(item => item.categoryId === categoryId);
     if (!category) return false;
     const existing = category.options.find(item => item.optionId === optionId);
     if (existing) {
-        existing.iconId = iconId;
+
+    if (existing.iconId === iconId) return true;
+
+    existing.iconId = iconId;
     } else {
         const position = firstFreeQuickPurchasePosition(category.options);
         if (position === null) return false;
         category.options.push({ optionId, iconId, position });
     }
-    return saveQuickPurchases(config);
+    const saved = saveQuickPurchases(config);
+
+if (saved) {
+    showQuickPurchaseIconFeedback("✓ Icon equipped");
+}
+
+return saved;
 }
 
 function removeQuickPurchase(categoryId, optionId) {
@@ -18251,40 +18302,200 @@ function getQuickPurchaseDetails() {
 /* ========================================
    TEMPORARY QUICK PURCHASE ICON LIBRARY
 ======================================== */
+function createQuickPurchaseIconFamily(
+    baseId, name, symbol, folder,
+    variantNames = {},
+    extraStarterColors = []
+) {
+
+    const variants = [
+        ["white", "common"],
+        ...extraStarterColors.map(color => [color, "common"]),
+        ["green", "uncommon"],
+        ["blue", "rare"],
+        ["purple", "epic"],
+        ["gold", "legendary"]
+    ];
+
+    return variants.map(([color, rarity]) => ({
+
+        id: color === "white"
+            ? baseId
+            : `${folder}-${color}`,
+
+        name: variantNames[color] ?? (
+            color === "white"
+                ? name
+                : `${color.charAt(0).toUpperCase() + color.slice(1)} ${name}`
+        ),
+
+        symbol: symbol,
+
+        image: `assets/icons/collection/${folder}/${folder}-${color}.webp`,
+
+        rarity: rarity,
+
+        defaultUnlocked: rarity === "common",
+
+        ...(color !== "white" && { variantOf: baseId })
+
+    }));
+
+}
+
 
 const QUICK_PURCHASE_ICONS = [
 
-    { id: "coffee-01", symbol: "☕", name: "Coffee" },
+    {
+    id: "coffee-01",
+    symbol: "☕",
+    name: "Coffee",
+    image: "assets/icons/collection/coffee/coffee-white.webp",
+    rarity: "common",
+    defaultUnlocked: true
+},
+{
+    id: "coffee-green",
+    symbol: "☕",
+    name: "Green Coffee",
+    image: "assets/icons/collection/coffee/coffee-green.webp",
+    variantOf: "coffee-01",
+    rarity: "uncommon",
+    defaultUnlocked: false
+},
+{
+    id: "coffee-blue",
+    symbol: "☕",
+    name: "Blue Coffee",
+    image: "assets/icons/collection/coffee/coffee-blue.webp",
+    variantOf: "coffee-01",
+    rarity: "rare",
+    defaultUnlocked: false
+},
+{
+    id: "coffee-purple",
+    symbol: "☕",
+    name: "Purple Coffee",
+    image: "assets/icons/collection/coffee/coffee-purple.webp",
+    variantOf: "coffee-01",
+    rarity: "epic",
+    defaultUnlocked: false
+},
+{
+    id: "coffee-gold",
+    symbol: "☕",
+    name: "Gold Coffee",
+    image: "assets/icons/collection/coffee/coffee-gold.webp",
+    variantOf: "coffee-01",
+    rarity: "legendary",
+    defaultUnlocked: false
+},
 
-    { id: "iced-coffee-01", symbol: "🧋", name: "Iced Coffee" },
+    ...createQuickPurchaseIconFamily("iced-coffee-01", "Iced Coffee", "🧋", "iced-coffee"),
 
-    { id: "soft-drink-01", symbol: "🥤", name: "Soft Drink" },
+    ...createQuickPurchaseIconFamily("soft-drink-01", "Soft Drink", "🥤", "soft-drink"),
 
-    { id: "tea-01", symbol: "🍵", name: "Tea" },
+    ...createQuickPurchaseIconFamily("tea-01", "Tea", "🍵", "tea"),
 
-    { id: "donut-01", symbol: "🍩", name: "Donut" },
+    ...createQuickPurchaseIconFamily("donut-01", "Donut", "🍩", "donut", {
+    white: "Glazed Donut",
+    green: "Chocolate Sprinkle Donut",
+    blue: "Strawberry Deluxe Donut",
+    purple: "Berry Supreme Donut",
+    gold: "Golden Caramel Donut"
+}),
 
-    { id: "sandwich-01", symbol: "🥪", name: "Sandwich" },
+    ...createQuickPurchaseIconFamily("sandwich-01", "Sandwich", "🥪", "sandwich", {
+    white: "Cheese Sandwich",
+    green: "Turkey Sandwich",
+    blue: "Deli Sandwich",
+    purple: "Club Sandwich",
+    gold: "Legendary Deli Sandwich"
+}),
 
-    { id: "burger-01", symbol: "🍔", name: "Burger" },
+    ...createQuickPurchaseIconFamily("burger-01", "Burger", "🍔", "burger", {
+    white: "Classic Hamburger",
+    green: "Cheeseburger",
+    blue: "Double Bacon Cheeseburger",
+    purple: "Gourmet Burger",
+    gold: "Legendary Triple Burger"
+}),
 
-    { id: "pizza-01", symbol: "🍕", name: "Pizza" },
+    ...createQuickPurchaseIconFamily("pizza-01", "Pizza", "🍕", "pizza", {
+    white: "Cheese Pizza",
+    green: "Pepperoni Pizza",
+    blue: "Deluxe Pizza",
+    purple: "Meat Lovers Pizza",
+    gold: "Legendary Supreme Pizza"
+}),
 
-    { id: "chocolate-01", symbol: "🍫", name: "Chocolate" },
+    ...createQuickPurchaseIconFamily("chocolate-01", "Chocolate", "🍫", "chocolate", {
+    white: "Milk Chocolate",
+    green: "Dark Almond Chocolate",
+    blue: "Caramel Swirl Chocolate",
+    purple: "Artisan Berry Chocolate",
+    gold: "Golden Praline Chocolate"
+}),
 
-    { id: "gas-01", symbol: "⛽", name: "Gas" },
+    ...createQuickPurchaseIconFamily(
+    "gas-01", "Gas", "⛽", "gas",
+    {},
+    ["red", "orange", "black"]
+),
 
-    { id: "groceries-01", symbol: "🛒", name: "Groceries" },
+    ...createQuickPurchaseIconFamily("groceries-01", "Groceries", "🛒", "groceries", {
+    white: "Empty Cart",
+    red: "Quick Grocery Trip",
+    orange: "Small Grocery Trip",
+    black: "Half-Full Cart",
+    green: "Grocery Run",
+    blue: "Big Grocery Run",
+    purple: "Full Cart",
+    gold: "Overflowing Cart"
+}, ["red", "orange", "black"]),
 
-    { id: "water-01", symbol: "💧", name: "Water" },
+    ...createQuickPurchaseIconFamily("water-01", "Water", "💧", "water", {
+    white: "Classic Water Bottle",
+    green: "Sports Bottle",
+    blue: "Insulated Bottle",
+    purple: "Premium Water Bottle",
+    gold: "Golden Flask"
+}),
 
-    { id: "snack-01", symbol: "🍿", name: "Snack" },
+    ...createQuickPurchaseIconFamily("snack-01", "Snack", "🍿", "snack", {
+    white: "Popcorn",
+    red: "Potato Chips",
+    orange: "Pretzels",
+    black: "Mixed Nuts",
+    green: "Trail Mix",
+    blue: "Chocolate Chip Cookies",
+    purple: "Gummy Candy",
+    gold: "Gourmet Snack Box"
+}, ["red", "orange", "black"]),
 
     { id: "parking-01", symbol: "🅿️", name: "Parking" },
 
-    { id: "shopping-01", symbol: "🛍️", name: "Shopping" },
+    ...createQuickPurchaseIconFamily("shopping-01", "Shopping", "🛍️", "shopping", {
+    white: "White Shopping Bag",
+    red: "Red Shopping Bag",
+    orange: "Kraft Shopping Bag",
+    black: "Black Shopping Bag",
+    green: "Reusable Tote",
+    blue: "Blue Boutique Bag",
+    purple: "Purple Luxury Bag",
+    gold: "Golden Luxury Bag"
+}, ["red", "orange", "black"]),
 
-    { id: "general-01", symbol: "💵", name: "General" }
+    ...createQuickPurchaseIconFamily("general-01", "General", "💵", "general", {
+    white: "White Bill",
+    red: "Red Bill",
+    orange: "Orange Bill",
+    black: "Black Bill",
+    green: "Green Bill",
+    blue: "Blue Bill",
+    purple: "Purple Bill",
+    gold: "Golden Bill"
+}, ["red", "orange", "black"])
 
 ];
 
@@ -18312,7 +18523,16 @@ function updateQuickPurchaseConfig() {
         button.textContent = "Manage Quick Purchase Categories";
         button.disabled = false;
     } else if (shortcut) {
-        status.textContent = `${quickPurchaseIconSymbol(shortcut.iconId)} Quick Purchase enabled`;
+        const statusIcon = document.createElement("span");
+
+statusIcon.className = "quickPurchaseStatusIcon";
+
+renderQuickPurchaseIcon(statusIcon, shortcut.iconId);
+
+status.replaceChildren(
+    statusIcon,
+    document.createTextNode("Quick Purchase enabled")
+);
         button.textContent = "Change Icon";
         button.disabled = false;
     } else {
@@ -18322,30 +18542,396 @@ function updateQuickPurchaseConfig() {
     }
 }
 
+function isQuickPurchaseIconUnlocked(iconId) {
+
+    const icon = QUICK_PURCHASE_ICONS.find(
+        item => item.id === iconId
+    );
+
+    return Boolean(
+        icon &&
+        (
+            icon.defaultUnlocked !== false ||
+            buckUpRewardState?.unlockedIcons.includes(iconId)
+        )
+    );
+
+}
+
+function renderQuickPurchaseIcon(element, iconId) {
+
+    const icon = QUICK_PURCHASE_ICONS.find(
+        item => item.id === iconId
+    );
+
+    element.replaceChildren();
+
+    if (icon?.image) {
+
+        const image = document.createElement("img");
+
+        image.src = icon.image;
+        image.className = "quickPurchaseAssetIcon";
+        image.alt = "";
+        image.draggable = false;
+
+        image.addEventListener("error", () => {
+
+            image.replaceWith(
+                document.createTextNode(icon.symbol || "⚡")
+            );
+
+        }, { once: true });
+
+        element.appendChild(image);
+
+    } else {
+
+        element.textContent = icon?.symbol || "⚡";
+
+    }
+
+}
+
 function quickPurchaseIconSymbol(iconId) {
     return QUICK_PURCHASE_ICONS.find(icon => icon.id === iconId)?.symbol || "⚡";
 }
 
+function getQuickPurchaseIconVariants(iconId) {
+
+    return QUICK_PURCHASE_ICONS.filter(
+        icon => icon.variantOf === iconId
+    );
+
+}
+
+function openQuickPurchaseVariantWheel(
+    baseIcon, entries, selectedId, choose, sourceButton
+) {
+
+    document.getElementById("quickPurchaseVariantOverlay")?.remove();
+
+    const variants = getQuickPurchaseIconVariants(baseIcon.id);
+
+    if (!variants.length) return;
+
+    const overlay = document.createElement("div");
+    overlay.id = "quickPurchaseVariantOverlay";
+
+    const wheel = document.createElement("div");
+    wheel.className = "quickPurchaseVariantWheel";
+
+    const bounds = sourceButton.getBoundingClientRect();
+
+    const cancelSpace = 52;
+
+const size = Math.min(
+    280,
+    window.innerWidth - 24,
+    window.innerHeight - 24 - cancelSpace
+);
+
+    const centerX = Math.max(
+        size / 2 + 12,
+        Math.min(bounds.left + bounds.width / 2,
+            window.innerWidth - size / 2 - 12)
+    );
+
+    const centerY = Math.max(
+        size / 2 + 12,
+        Math.min(bounds.top + bounds.height / 2,
+            window.innerHeight - size / 2 - 12 - cancelSpace)
+    );
+
+    wheel.style.width = `${size}px`;
+    wheel.style.height = `${size}px`;
+    wheel.style.left = `${centerX}px`;
+    wheel.style.top = `${centerY}px`;
+
+    const center = document.createElement("button");
+
+    center.type = "button";
+    center.className = "quickPurchaseVariantCenter";
+
+    renderQuickPurchaseIcon(center, baseIcon.id);
+
+    center.setAttribute("aria-label", "Close variants");
+
+    const baseUnavailable =
+    !isQuickPurchaseIconUnlocked(baseIcon.id) ||
+    entries.some(entry =>
+        entry.iconId === baseIcon.id &&
+        baseIcon.id !== selectedId
+    );
+
+center.onclick = () => {
+
+    overlay.remove();
+
+    if (!baseUnavailable) {
+        choose(baseIcon.id);
+    }
+
+};
+
+    wheel.appendChild(center);
+
+    variants.forEach((icon, index) => {
+
+        const angle =
+            index * Math.PI * 2 / variants.length - Math.PI / 2;
+
+        const radius = size * 0.34;
+
+        const item = document.createElement("button");
+
+        item.type = "button";
+        item.className = "quickPurchaseVariantItem";
+
+        item.style.left =
+            `calc(50% + ${Math.cos(angle) * radius}px)`;
+
+        item.style.top =
+            `calc(50% + ${Math.sin(angle) * radius}px)`;
+
+        item.dataset.rarity = icon.rarity;
+
+        const locked = !isQuickPurchaseIconUnlocked(icon.id);
+
+        const used = entries.some(entry =>
+            entry.iconId === icon.id && icon.id !== selectedId
+        );
+
+        item.disabled = locked || used;
+
+        const symbol = document.createElement("span");
+
+        renderQuickPurchaseIcon(symbol, icon.id);
+
+        const label = document.createElement("small");
+
+        label.textContent = locked
+    ? `🔒 ${icon.rarity}`
+    : used
+        ? "In use"
+        : icon.name;
+
+item.classList.toggle("usedVariant", used);
+
+        item.append(symbol, label);
+
+        item.onclick = () => {
+
+            if (item.disabled) return;
+
+            overlay.remove();
+
+            choose(icon.id);
+
+        };
+
+        wheel.appendChild(item);
+
+    });
+
+    const cancel = document.createElement("button");
+
+cancel.type = "button";
+cancel.className = "quickPurchaseVariantCancel";
+cancel.textContent = "✕ Cancel";
+
+cancel.onclick = () => overlay.remove();
+
+wheel.appendChild(cancel);
+
+    overlay.appendChild(wheel);
+
+    overlay.onclick = event => {
+
+        if (event.target === overlay) {
+            overlay.remove();
+        }
+
+    };
+
+    document.body.appendChild(overlay);
+
+}
+
 function renderQuickPurchaseIconChoices(gridId, entries, selectedId, choose) {
+
     const grid = document.getElementById(gridId);
+
     grid.replaceChildren();
-    QUICK_PURCHASE_ICONS.forEach(icon => {
-        const owner = entries.find(entry => entry.iconId === icon.id);
+
+    QUICK_PURCHASE_ICONS
+    .filter(icon => !icon.variantOf)
+    .forEach(icon => {
+
+        const owner = entries.find(
+            entry => entry.iconId === icon.id
+        );
+
         const selected = selectedId === icon.id;
+
+        const locked = !isQuickPurchaseIconUnlocked(icon.id);
+
+        const variants = getQuickPurchaseIconVariants(icon.id);
+
         const button = document.createElement("button");
+
         button.type = "button";
         button.className = "quickPurchaseIconChoice";
-        button.classList.toggle("selectedIcon", selected);
-        button.disabled = Boolean(owner && !selected);
+
+        button.classList.toggle(
+    "selectedIcon",
+    selected || variants.some(
+        variant => variant.id === selectedId
+    )
+);
+        button.classList.toggle("lockedIcon", locked);
+
+        const unavailable = locked || Boolean(owner && !selected);
+
+button.disabled = unavailable && variants.length === 0;
+
+button.classList.toggle(
+    "unavailableBaseIcon",
+    unavailable && variants.length > 0
+);
+
+        button.dataset.rarity = icon.rarity || "common";
+
         const symbol = document.createElement("span");
-        symbol.textContent = icon.symbol;
+
+        renderQuickPurchaseIcon(symbol, icon.id);
+
         const label = document.createElement("small");
-        label.textContent = owner && !selected ? owner.name : icon.name;
+
+        label.textContent = locked
+            ? `🔒 ${icon.name}`
+            : owner && !selected
+                ? owner.name
+                : icon.name;
+
         button.append(symbol, label);
-        button.setAttribute("aria-label", button.disabled ? `${icon.name}, used by ${owner.name}` : `Select ${icon.name}`);
-        button.addEventListener("click", () => choose(icon.id));
+
+        
+
+if (variants.length > 0) {
+
+    const badge = document.createElement("span");
+
+    badge.className = "quickPurchaseFamilyBadge";
+
+    badge.textContent = "◈";
+
+    badge.title = `${variants.length} collectible variants`;
+
+    button.appendChild(badge);
+
+}
+
+        button.setAttribute(
+            "aria-label",
+            locked
+                ? `${icon.name}, ${icon.rarity}, locked`
+                : owner && !selected
+                    ? `${icon.name}, used by ${owner.name}`
+                    : `Select ${icon.name}`
+        );
+
+        let holdTimer = null;
+let longPressed = false;
+
+button.addEventListener("pointerdown", event => {
+
+    if (!variants.length || !event.isPrimary || event.button !== 0) return;
+
+    longPressed = false;
+
+    button.setPointerCapture(event.pointerId);
+
+    holdTimer = setTimeout(() => {
+
+        longPressed = true;
+
+        openQuickPurchaseVariantWheel(
+            icon, entries, selectedId, choose, button
+        );
+
+    }, 350);
+
+});
+
+button.addEventListener("pointerup", event => {
+
+    clearTimeout(holdTimer);
+
+    if (!longPressed) return;
+
+    const overlay = document.getElementById(
+        "quickPurchaseVariantOverlay"
+    );
+
+    if (!overlay) return;
+
+    const item = document.elementFromPoint(
+        event.clientX,
+        event.clientY
+    )?.closest(".quickPurchaseVariantItem, .quickPurchaseVariantCenter, .quickPurchaseVariantCancel");
+
+    if (item && !item.disabled) {
+        item.click();
+    } else {
+        overlay.remove();
+    }
+
+});
+
+button.addEventListener("pointercancel", () => {
+
+    clearTimeout(holdTimer);
+
+    document.getElementById(
+        "quickPurchaseVariantOverlay"
+    )?.remove();
+
+});
+
+button.addEventListener("contextmenu", event => {
+
+    if (variants.length) event.preventDefault();
+
+});
+
+button.addEventListener("click", event => {
+
+    if (longPressed) {
+        longPressed = false;
+        return;
+    }
+
+    if (event.target.closest(".quickPurchaseFamilyBadge")) {
+
+        openQuickPurchaseVariantWheel(
+            icon, entries, selectedId, choose, button
+        );
+
+        return;
+
+    }
+
+    if (!unavailable) {
+    choose(icon.id);
+}
+
+});
+
         grid.appendChild(button);
+
     });
+
 }
 
 function toggleQuickPurchaseIconPicker() {
@@ -18429,7 +19015,7 @@ function makeQuickPurchaseManagementRow(item, title, detail, onManage, count, ma
     position.setAttribute("aria-label", `Wheel position ${item.position}`);
     const icon = document.createElement("div");
     icon.className = "quickPurchaseManagementIcon";
-    icon.textContent = quickPurchaseIconSymbol(item.iconId);
+    renderQuickPurchaseIcon(icon, item.iconId);
     const info = document.createElement("div");
     info.className = "quickPurchaseManagementInfo";
     const name = document.createElement("div");
@@ -18495,7 +19081,10 @@ function updateQuickPurchaseEditScreen() {
     }
     document.getElementById("quickPurchaseEditName").textContent = category.categoryName;
     document.getElementById("quickPurchaseEditCategory").textContent = "Category shortcut";
-    document.getElementById("quickPurchaseEditIcon").textContent = quickPurchaseIconSymbol(category.iconId);
+    renderQuickPurchaseIcon(
+    document.getElementById("quickPurchaseEditIcon"),
+    category.iconId
+);
     document.getElementById("quickPurchaseEditPrice").textContent = `${category.options.length}/8`;
     document.getElementById("quickPurchaseEditIconPicker").hidden = true;
     document.getElementById("quickPurchaseEditMessage").textContent = "";
@@ -19158,7 +19747,7 @@ function renderQuickPurchaseWheel() {
         item.classList.toggle("quickPurchaseWheelEmpty", shortcut.options.length === 0);
         item.setAttribute("aria-label", `${shortcut.categoryName}, ${shortcut.options.length} purchase shortcuts`);
 
-        item.textContent = icon?.symbol || "⚡";
+        renderQuickPurchaseIcon(item, shortcut.iconId);
 
         item.style.left = `calc(50% + ${x}px)`;
 
@@ -19513,7 +20102,7 @@ function openQuickPurchaseBranch(category, anchorElement, pointerX, pointerY) {
         tile.setAttribute("aria-label", `${option.name}, ${formatCurrency(option.price)}`);
         const icon = document.createElement("span");
         icon.className = "quickPurchaseBranchIcon";
-        icon.textContent = quickPurchaseIconSymbol(option.iconId);
+        renderQuickPurchaseIcon(icon, option.iconId);
         const name = document.createElement("span");
         name.className = "quickPurchaseBranchName";
         name.textContent = option.name;
@@ -19531,7 +20120,7 @@ function openQuickPurchaseBranch(category, anchorElement, pointerX, pointerY) {
     parent.style.left = `${anchor.x - radius}px`;
     parent.style.top = `${anchor.y - radius}px`;
     parent.style.width = parent.style.height = `${radius * 2}px`;
-    parent.textContent = quickPurchaseIconSymbol(category.iconId);
+    renderQuickPurchaseIcon(parent, category.iconId);
     parent.setAttribute("aria-label", `Return to categories from ${category.categoryName}`);
     const back = document.createElement("span");
     back.className = "quickPurchaseBranchBack";
@@ -23666,6 +24255,1036 @@ async function changeBuckUpPassword(event) {
 
 }
 
+/* ========================================
+   ICON LIBRARY SCREEN
+======================================== */
+
+function openIconLibraryScreen() {
+
+    renderIconLibrary();
+
+    showScreen("iconLibraryScreen");
+
+    window.scrollTo(0, 0);
+
+}
+
+function renderIconLibrary() {
+
+    const contents = document.getElementById(
+        "iconLibraryContents"
+    );
+
+    const progress = document.getElementById(
+        "iconLibraryProgress"
+    );
+
+    contents.replaceChildren();
+
+    const tiers = [
+        "common",
+        "uncommon",
+        "rare",
+        "epic",
+        "legendary"
+    ];
+
+    const totalUnlocked = QUICK_PURCHASE_ICONS.filter(
+        icon => isQuickPurchaseIconUnlocked(icon.id)
+    ).length;
+
+    progress.textContent =
+        `${totalUnlocked} / ${QUICK_PURCHASE_ICONS.length} collected`;
+
+    tiers.forEach(tier => {
+
+        const icons = QUICK_PURCHASE_ICONS.filter(
+            icon => (icon.rarity || "common") === tier
+        );
+
+        const unlockedCount = icons.filter(
+            icon => isQuickPurchaseIconUnlocked(icon.id)
+        ).length;
+
+        const section = document.createElement("div");
+
+        section.className = "iconLibraryTier";
+        section.dataset.rarity = tier;
+
+        const heading = document.createElement("h2");
+
+        heading.textContent =
+            tier.charAt(0).toUpperCase() + tier.slice(1);
+
+        const count = document.createElement("div");
+
+        count.className = "iconLibraryTierCount";
+
+        count.textContent =
+            `${unlockedCount} / ${icons.length} collected`;
+
+        const grid = document.createElement("div");
+
+        grid.className = "iconLibraryGrid";
+
+        icons.forEach(icon => {
+
+            const unlocked =
+                isQuickPurchaseIconUnlocked(icon.id);
+
+            const item = document.createElement("div");
+
+            item.className = "iconLibraryItem";
+
+            item.classList.toggle("locked", !unlocked);
+
+            const artwork = document.createElement("div");
+
+            artwork.className = "iconLibraryArtwork";
+
+            renderQuickPurchaseIcon(artwork, icon.id);
+
+            const name = document.createElement("div");
+
+            name.className = "iconLibraryName";
+            name.textContent = icon.name;
+
+            item.append(artwork, name);
+
+            if (
+    unlocked &&
+    buckUpRewardState?.unviewedIcons?.includes(icon.id)
+) {
+
+    const badge = document.createElement("span");
+
+    badge.className = "iconLibraryNewBadge";
+    badge.textContent = "NEW";
+
+    item.appendChild(badge);
+
+    item.classList.add("unviewedIcon");
+
+item.tabIndex = 0;
+
+item.setAttribute("role", "button");
+
+item.setAttribute(
+    "aria-label",
+    `Mark ${icon.name} as viewed`
+);
+
+item.addEventListener("click", () => {
+
+    markBuckUpIconViewed(icon.id);
+
+});
+
+item.addEventListener("keydown", event => {
+
+    if (event.key === "Enter" || event.key === " ") {
+
+        event.preventDefault();
+
+        markBuckUpIconViewed(icon.id);
+
+    }
+
+});
+
+}
+
+            if (!unlocked) {
+
+                const lock = document.createElement("div");
+
+                lock.className = "iconLibraryLock";
+                lock.textContent = "🔒";
+                lock.setAttribute("aria-label", "Locked");
+
+                item.appendChild(lock);
+
+            }
+
+            grid.appendChild(item);
+
+        });
+
+        section.append(heading, count, grid);
+
+        contents.appendChild(section);
+
+    });
+
+}
+
+/* ========================================
+   DAILY REWARDS - GUEST STORAGE
+======================================== */
+
+function getBuckUpRewardTimeZone() {
+
+    return Intl.DateTimeFormat()
+        .resolvedOptions().timeZone || "UTC";
+
+}
+
+function readBuckUpGuestRewards() {
+
+    const raw = localStorage.getItem(
+        BUCK_UP_GUEST_REWARD_KEY
+    );
+
+    if (!raw) {
+
+        return {
+            timeZone: getBuckUpRewardTimeZone(),
+            lastClaimDay: null,
+            unlockedIcons: [],
+            unviewedIcons: [],
+            lastRewardIds: []
+        };
+
+    }
+
+    const data = JSON.parse(raw);
+
+    if (
+        !data ||
+        typeof data.timeZone !== "string" ||
+        !Array.isArray(data.unlockedIcons) ||
+        !Array.isArray(data.unviewedIcons) ||
+        !Array.isArray(data.lastRewardIds)
+    ) {
+        throw new Error("Invalid guest reward data.");
+    }
+
+    return data;
+
+}
+
+function getBuckUpRewardDay(
+    timeZone, now = new Date()
+) {
+
+    const parts = Object.fromEntries(
+
+        new Intl.DateTimeFormat("en-CA", {
+
+            timeZone: timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            hourCycle: "h23"
+
+        }).formatToParts(now).map(
+            part => [part.type, part.value]
+        )
+
+    );
+
+    const date = new Date(Date.UTC(
+
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day) -
+            (Number(parts.hour) < 2 ? 1 : 0)
+
+    ));
+
+    return date.toISOString().slice(0, 10);
+
+}
+
+function getBuckUpGuestRewardStatus() {
+
+    const data = readBuckUpGuestRewards();
+
+    const rewardDay = getBuckUpRewardDay(
+        data.timeZone
+    );
+
+    const claimed = Boolean(
+        data.lastClaimDay &&
+        data.lastClaimDay >= rewardDay
+    );
+
+    const remaining = QUICK_PURCHASE_ICONS.filter(
+        icon =>
+            icon.defaultUnlocked === false &&
+            !data.unlockedIcons.includes(icon.id)
+    ).length;
+
+    return {
+
+        timeZone: data.timeZone,
+        rewardDay,
+        claimed,
+        available: !claimed && remaining > 0,
+        remaining,
+        unlockedIcons: data.unlockedIcons,
+        unviewedIcons: data.unviewedIcons
+
+    };
+
+}
+
+/* ========================================
+   DAILY REWARDS - STATUS
+======================================== */
+
+async function refreshBuckUpRewardStatus() {
+
+    if (
+    buckUpRewardStatusLoading ||
+    buckUpRewardClaimInProgress ||
+    document.hidden ||
+    buckUpRewardViewInProgress ||
+    document.body.inert
+) return;
+
+    buckUpRewardStatusLoading = true;
+
+    try {
+
+        let status;
+
+        if (buckUpStartupUserId === null) {
+
+            status = getBuckUpGuestRewardStatus();
+
+        } else {
+
+            if (!buckUpRewardAccountReady) {
+
+    const ready = await ensureBuckUpAccount(
+        buckUpStartupUserId
+    );
+
+    if (!ready) {
+        throw new Error("Account unavailable.");
+    }
+
+    buckUpRewardAccountReady = true;
+
+}
+
+            const { data, error } =
+                await buckUpSupabase.rpc(
+                    "buck_up_reward_status",
+                    {
+                        p_time_zone:
+                            getBuckUpRewardTimeZone()
+                    }
+                );
+
+            if (error) throw error;
+
+            status = data;
+
+        }
+
+        if (
+            buckUpObservedUserId !== undefined &&
+            buckUpObservedUserId !== buckUpStartupUserId
+        ) {
+            return;
+        }
+
+        if (!Array.isArray(status?.unlockedIcons)) {
+            throw new Error("Invalid reward status.");
+        }
+
+        buckUpRewardState = status;
+
+        updateBuckUpChestDisplay();
+
+        if (
+            document.getElementById("iconLibraryScreen")
+                ?.classList.contains("active")
+        ) {
+            renderIconLibrary();
+        }
+
+    } catch (error) {
+
+        console.warn("Unable to load daily rewards:", error);
+
+        updateBuckUpChestDisplay(false);
+
+    } finally {
+
+        buckUpRewardStatusLoading = false;
+
+    }
+
+}
+
+/* ========================================
+   DAILY REWARDS - HOME SCREEN DISPLAY
+======================================== */
+
+function updateBuckUpChestDisplay(loaded = true) {
+
+    updateLibraryRewardIndicator();
+
+    const button = document.getElementById(
+        "homeRewardChestButton"
+    );
+
+    const image = document.getElementById(
+        "homeRewardChestImage"
+    );
+
+    const wrapper = image?.closest(
+        ".rewardChestIconWrapper"
+    );
+
+    if (!button || !image || !wrapper) return;
+
+    const claimed =
+        buckUpRewardState?.claimed === true;
+
+    const ready =
+        loaded && buckUpRewardState?.available === true;
+
+    wrapper.classList.toggle(
+        "rewardChestReady", ready
+    );
+
+    button.disabled =
+    !ready || buckUpRewardClaimInProgress;
+
+    const path = claimed
+        ? "assets/icons/chest/chest-open.png"
+        : "assets/icons/chest/chest-closed.png";
+
+    if (image.getAttribute("src") !== path) {
+
+    wrapper.classList.add("rewardChestLoading");
+
+    image.src = path;
+
+}
+
+const revealChest = () => {
+
+    if (image.getAttribute("src") === path) {
+
+        wrapper.classList.remove("rewardChestLoading");
+
+    }
+
+};
+
+image.decode().then(revealChest, revealChest);
+
+    button.querySelector("span").textContent =
+        !loaded
+            ? "Chest Unavailable"
+            : claimed
+                ? "Chest Opened"
+                : "Daily Chest";
+
+}
+
+/* ========================================
+   DAILY REWARDS - GUEST CLAIMING
+======================================== */
+
+
+
+const BUCK_UP_REWARD_WEIGHTS = {
+    uncommon: 56,
+    rare: 30,
+    epic: 12,
+    legendary: 2
+};
+
+function drawBuckUpGuestReward(unlockedIcons) {
+
+    const tiers = Object.entries(
+        BUCK_UP_REWARD_WEIGHTS
+    ).map(([rarity, weight]) => ({
+
+        weight,
+
+        icons: QUICK_PURCHASE_ICONS.filter(
+            icon =>
+                icon.rarity === rarity &&
+                icon.defaultUnlocked === false &&
+                !unlockedIcons.includes(icon.id)
+        )
+
+    })).filter(tier => tier.icons.length > 0);
+
+    if (!tiers.length) return null;
+
+    const totalWeight = tiers.reduce(
+        (sum, tier) => sum + tier.weight,
+        0
+    );
+
+    let roll = Math.random() * totalWeight;
+
+    for (const tier of tiers) {
+
+        roll -= tier.weight;
+
+        if (roll < 0) {
+
+            return tier.icons[
+                Math.floor(
+                    Math.random() * tier.icons.length
+                )
+            ];
+
+        }
+
+    }
+
+    return null;
+
+}
+
+function claimBuckUpGuestChestNow() {
+
+    const data = readBuckUpGuestRewards();
+
+    const rewardDay = getBuckUpRewardDay(
+        data.timeZone
+    );
+
+    let newlyClaimed = false;
+
+    if (
+        !data.lastClaimDay ||
+        data.lastClaimDay < rewardDay
+    ) {
+
+        const rewards = [];
+
+        for (let i = 0; i < 2; i++) {
+
+            const icon = drawBuckUpGuestReward(
+                data.unlockedIcons
+            );
+
+            if (!icon) break;
+
+            data.unlockedIcons.push(icon.id);
+            data.unviewedIcons.push(icon.id);
+
+            rewards.push(icon.id);
+
+        }
+
+        if (rewards.length) {
+
+            data.lastClaimDay = rewardDay;
+            data.lastRewardIds = rewards;
+
+            localStorage.setItem(
+                BUCK_UP_GUEST_REWARD_KEY,
+                JSON.stringify(data)
+            );
+
+            newlyClaimed = true;
+
+        }
+
+    }
+
+    const rewards = (
+        data.lastClaimDay === rewardDay
+            ? data.lastRewardIds
+            : []
+    ).map(iconId => {
+
+        const icon = QUICK_PURCHASE_ICONS.find(
+            entry => entry.id === iconId
+        );
+
+        return {
+            iconId,
+            rarity: icon?.rarity
+        };
+
+    });
+
+    return {
+        newlyClaimed,
+        rewards,
+        status: getBuckUpGuestRewardStatus()
+    };
+
+}
+
+async function claimBuckUpGuestChest() {
+
+    if (navigator.locks?.request) {
+
+        return navigator.locks.request(
+            BUCK_UP_GUEST_REWARD_KEY,
+            claimBuckUpGuestChestNow
+        );
+
+    }
+
+    return claimBuckUpGuestChestNow();
+
+}
+
+/* ========================================
+   DAILY REWARDS - CHEST CLAIM HANDLER
+======================================== */
+
+async function claimBuckUpDailyChest() {
+
+    if (
+        buckUpRewardClaimInProgress ||
+        buckUpRewardStatusLoading ||
+        !buckUpRewardState?.available
+    ) return;
+
+    buckUpRewardClaimInProgress = true;
+
+    updateBuckUpChestDisplay();
+
+    try {
+
+    beginDailyRewardOpening();
+
+    let result;
+
+        if (buckUpStartupUserId === null) {
+
+            result = await claimBuckUpGuestChest();
+
+        } else {
+
+            const { data, error } =
+                await buckUpSupabase.rpc(
+                    "buck_up_claim_daily_chest",
+                    {
+                        p_time_zone:
+                            getBuckUpRewardTimeZone()
+                    }
+                );
+
+            if (error) throw error;
+
+            result = data;
+
+        }
+
+        if (
+            buckUpObservedUserId !== undefined &&
+            buckUpObservedUserId !== buckUpStartupUserId
+        ) return;
+
+        if (
+            !Array.isArray(result?.rewards) ||
+            !Array.isArray(result?.status?.unlockedIcons)
+        ) {
+            throw new Error("Invalid chest response.");
+        }
+
+        buckUpRewardState = result.status;
+
+        updateBuckUpChestDisplay();
+
+        if (result.rewards.length) {
+
+    await revealDailyRewardIcons(result.rewards);
+
+    if (!result.newlyClaimed) {
+
+        document.getElementById(
+            "dailyRewardMessage"
+        ).textContent = "Today's previously claimed rewards.";
+
+    }
+
+} else {
+
+    closeDailyRewardOpening();
+
+    alert("No rewards remaining.");
+
+}
+
+    } catch (error) {
+
+        
+        console.warn("Chest claim failed:", error);
+
+        closeDailyRewardOpening();
+
+        alert("Unable to open chest. Please try again.");
+
+    } finally {
+
+        buckUpRewardClaimInProgress = false;
+
+        updateBuckUpChestDisplay();
+
+    }
+
+}
+
+/* ========================================
+   DAILY REWARD OPENING EXPERIENCE
+======================================== */
+
+const REWARD_RARITY_DETAILS = {
+
+    uncommon: {
+        rank: 1,
+        colour: "#22c55e"
+    },
+
+    rare: {
+        rank: 2,
+        colour: "#4285f4"
+    },
+
+    epic: {
+        rank: 3,
+        colour: "#a855f7"
+    },
+
+    legendary: {
+        rank: 4,
+        colour: "#ffd700"
+    }
+
+};
+
+function beginDailyRewardOpening(preview = false) {
+
+    const dialog = document.getElementById(
+        "dailyRewardDialog"
+    );
+
+    dialog.querySelector(".dailyRewardScene")
+        .classList.remove("revealed");
+
+    document.getElementById(
+        "dailyRewardOpeningImage"
+    ).src = "assets/icons/chest/chest-closed.png";
+
+    const cards = document.getElementById(
+        "dailyRewardCards"
+    );
+
+    cards.replaceChildren();
+    cards.hidden = true;
+
+    document.getElementById(
+        "dailyRewardContinue"
+    ).hidden = true;
+
+    document.getElementById(
+        "dailyRewardTitle"
+    ).textContent = "Daily Chest";
+
+    document.getElementById(
+        "dailyRewardMessage"
+    ).textContent = "Opening...";
+
+    dialog.dataset.preview = String(preview);
+    dialog.dataset.startedAt = performance.now();
+
+    if (!dialog.open) {
+        dialog.showModal();
+    }
+
+}
+
+async function revealDailyRewardIcons(rewards) {
+
+    const dialog = document.getElementById(
+        "dailyRewardDialog"
+    );
+
+    const scene = dialog.querySelector(
+        ".dailyRewardScene"
+    );
+
+    const cards = document.getElementById(
+        "dailyRewardCards"
+    );
+
+    const delay = Math.max(
+
+        0,
+
+        1200 - (
+            performance.now() -
+            Number(dialog.dataset.startedAt)
+        )
+
+    );
+
+    await new Promise(
+        resolve => setTimeout(resolve, delay)
+    );
+
+    let highestRank = 0;
+    let flashColour = "#ffffff";
+
+    rewards.forEach(reward => {
+
+        const icon = QUICK_PURCHASE_ICONS.find(
+            item => item.id === reward.iconId
+        );
+
+        const rarity = REWARD_RARITY_DETAILS[
+            reward.rarity
+        ];
+
+        if (rarity.rank > highestRank) {
+
+            highestRank = rarity.rank;
+            flashColour = rarity.colour;
+
+        }
+
+        const card = document.createElement("div");
+
+        card.className =
+            "dailyRewardCard animatedIcon";
+
+        card.style.setProperty(
+            "--cardRarityColour",
+            rarity.colour
+        );
+
+        const artwork = document.createElement("div");
+
+        artwork.className = "dailyRewardArtwork";
+
+        renderQuickPurchaseIcon(
+            artwork, reward.iconId
+        );
+
+        const name = document.createElement("strong");
+
+        name.textContent =
+            icon?.name || reward.iconId;
+
+        const label = document.createElement("div");
+
+        label.className = "dailyRewardRarity";
+
+        label.textContent =
+            reward.rarity.toUpperCase();
+
+        card.append(artwork, name, label);
+
+        cards.appendChild(card);
+
+    });
+
+    scene.style.setProperty(
+        "--rewardFlashColour",
+        flashColour
+    );
+
+    document.getElementById(
+        "dailyRewardOpeningImage"
+    ).src = "assets/icons/chest/chest-open.png";
+
+    scene.classList.add("revealed");
+
+    cards.hidden = false;
+
+    const preview = dialog.dataset.preview === "true";
+
+    document.getElementById(
+        "dailyRewardTitle"
+    ).textContent =
+        preview ? "Reward Preview" : "Buck Yeah!";
+
+    document.getElementById(
+        "dailyRewardMessage"
+    ).textContent =
+        preview
+            ? "Preview only — no rewards claimed."
+            : "New icons unlocked!";
+
+    document.getElementById(
+        "dailyRewardContinue"
+    ).hidden = false;
+
+}
+
+function closeDailyRewardOpening() {
+
+    document.getElementById(
+        "dailyRewardDialog"
+    ).close();
+
+}
+
+function updateLibraryRewardIndicator() {
+
+    const badge = document.getElementById(
+        "homeLibraryNewBadge"
+    );
+
+    if (!badge) return;
+
+    const count =
+        buckUpRewardState?.unviewedIcons?.length || 0;
+
+    badge.textContent =
+        count > 99 ? "99+" : count;
+
+    badge.hidden = count === 0;
+
+}
+
+async function markBuckUpIconViewed(iconId) {
+
+    if (
+        buckUpRewardViewInProgress ||
+        buckUpRewardStatusLoading ||
+        buckUpRewardClaimInProgress ||
+        !buckUpRewardState?.unviewedIcons.includes(iconId)
+    ) return;
+
+    buckUpRewardViewInProgress = true;
+
+    try {
+
+        if (buckUpStartupUserId === null) {
+
+            const markGuestIcon = () => {
+
+                const data = readBuckUpGuestRewards();
+
+                data.unviewedIcons =
+                    data.unviewedIcons.filter(
+                        id => id !== iconId
+                    );
+
+                localStorage.setItem(
+                    BUCK_UP_GUEST_REWARD_KEY,
+                    JSON.stringify(data)
+                );
+
+            };
+
+            if (navigator.locks?.request) {
+
+                await navigator.locks.request(
+                    BUCK_UP_GUEST_REWARD_KEY,
+                    markGuestIcon
+                );
+
+            } else {
+
+                markGuestIcon();
+
+            }
+
+            buckUpRewardState =
+                getBuckUpGuestRewardStatus();
+
+        } else {
+
+            const { data, error } =
+                await buckUpSupabase.rpc(
+                    "buck_up_mark_icon_viewed",
+                    {
+                        p_icon_id: iconId
+                    }
+                );
+
+            if (error || data !== true) {
+                throw new Error("Unable to mark icon viewed.");
+            }
+
+            if (
+                buckUpObservedUserId !== undefined &&
+                buckUpObservedUserId !== buckUpStartupUserId
+            ) return;
+
+            buckUpRewardState.unviewedIcons =
+                buckUpRewardState.unviewedIcons.filter(
+                    id => id !== iconId
+                );
+
+        }
+
+        updateLibraryRewardIndicator();
+
+        renderIconLibrary();
+
+    } catch (error) {
+
+        console.warn("Unable to mark icon viewed:", error);
+
+    } finally {
+
+        buckUpRewardViewInProgress = false;
+
+    }
+
+}
+
+document.getElementById(
+    "dailyRewardDialog"
+).addEventListener("cancel", event => {
+
+    if (
+        document.getElementById(
+            "dailyRewardContinue"
+        ).hidden
+    ) {
+        event.preventDefault();
+    }
+
+});
+
+/* Automatic Daily Reward Refresh */
+
+setInterval(refreshBuckUpRewardStatus, 60000);
+
+document.addEventListener("visibilitychange", () => {
+
+    if (!document.hidden) {
+        refreshBuckUpRewardStatus();
+    }
+
+});
+
+window.addEventListener(
+    "focus",
+    refreshBuckUpRewardStatus
+);
+
+window.addEventListener(
+    "online",
+    refreshBuckUpRewardStatus
+);
+
+window.addEventListener("storage", event => {
+
+    if (
+        buckUpStartupUserId === null &&
+        event.key === BUCK_UP_GUEST_REWARD_KEY
+    ) {
+        refreshBuckUpRewardStatus();
+    }
+
+});
+
+
+
 
 setInterval(checkBuckUpAutomaticSync, 10000);
 
@@ -23793,3 +25412,5 @@ window.addEventListener(
 
 initializeDailyCategoryHistory();
 document.body.inert = false;
+
+refreshBuckUpRewardStatus();
