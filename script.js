@@ -19613,7 +19613,7 @@ function resetQuickPurchaseGesture() {
 
 
     button.querySelector(":scope > span")
-        .textContent = "Tap for settings\nHold for Purchase";
+        .textContent = "Tap: Settings\nHold: Record";
 
 }
 
@@ -20531,7 +20531,7 @@ function clearQuickPurchaseConfirmation() {
 
 
     button.querySelector(":scope > span")
-        .textContent = "Tap for settings\nHold for Purchase";
+        .textContent = "Tap: Settings\nHold: Record";
 
 }
 
@@ -20609,7 +20609,7 @@ function showQuickPurchaseConfirmation(purchase) {
         quickPurchaseConfirmationTimer = setTimeout(() => {
 
         transitionQuickPurchaseLabel(
-            "Tap for settings\nHold for Purchase"
+            "Tap: Settings\nHold: Record"
         );
 
         quickPurchaseConfirmationTimer = null;
@@ -21172,7 +21172,7 @@ function showQuickPurchaseUndoConfirmation(purchase) {
     quickPurchaseConfirmationTimer = setTimeout(() => {
 
         transitionQuickPurchaseLabel(
-            "Tap for settings\nHold for Purchase"
+            "Tap: Settings\nHold: Record"
         );
 
         quickPurchaseConfirmationTimer = null;
