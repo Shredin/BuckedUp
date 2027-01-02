@@ -24414,6 +24414,47 @@ item.addEventListener("keydown", event => {
 
                 item.appendChild(lock);
 
+                const price = BUCK_UP_ICON_PRICES[icon.rarity];
+
+if (Number.isSafeInteger(price) && price > 0) {
+
+    const priceLabel = document.createElement("div");
+
+    priceLabel.className = "iconLibraryPrice";
+
+    renderBuckUpCoinAmount(priceLabel, price);
+
+    priceLabel.classList.toggle(
+        "unaffordable",
+        !(buckUpRewardState?.coinBalance >= price)
+    );
+
+    item.appendChild(priceLabel);
+
+    item.classList.add("purchasableIcon");
+
+    item.tabIndex = 0;
+
+    item.setAttribute("role", "button");
+
+    item.setAttribute(
+        "aria-label",
+        `Unlock ${icon.name} for ${price} BU Coins`
+    );
+
+    item.addEventListener("click", () => {
+        buyBuckUpLibraryIcon(icon.id);
+    });
+
+    item.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            buyBuckUpLibraryIcon(icon.id);
+        }
+    });
+
+}
+
             }
 
             grid.appendChild(item);
@@ -24452,7 +24493,9 @@ function readBuckUpGuestRewards() {
             lastClaimDay: null,
             unlockedIcons: [],
             unviewedIcons: [],
-            lastRewardIds: []
+            lastRewardIds: [],
+            coinBalance: 1000,
+starterCoinsGranted: true
         };
 
     }
@@ -24468,6 +24511,24 @@ function readBuckUpGuestRewards() {
     ) {
         throw new Error("Invalid guest reward data.");
     }
+
+    if (data.coinBalance === undefined) {
+    data.coinBalance = 0;
+}
+
+if (
+    !Number.isSafeInteger(data.coinBalance) ||
+    data.coinBalance < 0
+) {
+    throw new Error("Invalid guest coin balance.");
+}
+
+if (data.starterCoinsGranted !== true) {
+
+    data.coinBalance += 1000;
+    data.starterCoinsGranted = true;
+
+}
 
     return data;
 
@@ -24531,7 +24592,15 @@ function getBuckUpGuestRewardStatus() {
         timeZone: data.timeZone,
         rewardDay,
         claimed,
-        available: !claimed && remaining > 0,
+        available: !claimed && Object.keys(
+    BUCK_UP_REWARD_WEIGHTS
+).every(rarity =>
+    QUICK_PURCHASE_ICONS.some(icon =>
+        icon.rarity === rarity &&
+        icon.defaultUnlocked === false
+    )
+),
+coinBalance: data.coinBalance,
         remaining,
         unlockedIcons: data.unlockedIcons,
         unviewedIcons: data.unviewedIcons
@@ -24582,7 +24651,7 @@ async function refreshBuckUpRewardStatus() {
 
             const { data, error } =
                 await buckUpSupabase.rpc(
-                    "buck_up_reward_status",
+                    "buck_up_reward_status_v2",
                     {
                         p_time_zone:
                             getBuckUpRewardTimeZone()
@@ -24638,6 +24707,21 @@ async function refreshBuckUpRewardStatus() {
 function updateBuckUpChestDisplay(loaded = true) {
 
     updateLibraryRewardIndicator();
+
+    const coinAmount =
+    document.getElementById("globalCoinAmount");
+
+const coinBalance =
+    buckUpRewardState?.coinBalance;
+
+if (coinAmount) {
+
+    coinAmount.textContent =
+        loaded && Number.isSafeInteger(coinBalance)
+            ? coinBalance.toLocaleString()
+            : "—";
+
+}
 
     const button = document.getElementById(
         "homeRewardChestButton"
@@ -24712,49 +24796,51 @@ const BUCK_UP_REWARD_WEIGHTS = {
     legendary: 2
 };
 
-function drawBuckUpGuestReward(unlockedIcons) {
+const BUCK_UP_DUPLICATE_COIN_VALUES = {
+    uncommon: 100,
+    rare: 300,
+    epic: 1000,
+    legendary: 3000
+};
 
-    const tiers = Object.entries(
+const BUCK_UP_ICON_PRICES = {
+    uncommon: 400,
+    rare: 1200,
+    epic: 4000,
+    legendary: 12000
+};
+
+function drawBuckUpGuestReward() {
+
+    let roll = Math.random() * 100;
+
+    for (const [rarity, weight] of Object.entries(
         BUCK_UP_REWARD_WEIGHTS
-    ).map(([rarity, weight]) => ({
+    )) {
 
-        weight,
-
-        icons: QUICK_PURCHASE_ICONS.filter(
-            icon =>
-                icon.rarity === rarity &&
-                icon.defaultUnlocked === false &&
-                !unlockedIcons.includes(icon.id)
-        )
-
-    })).filter(tier => tier.icons.length > 0);
-
-    if (!tiers.length) return null;
-
-    const totalWeight = tiers.reduce(
-        (sum, tier) => sum + tier.weight,
-        0
-    );
-
-    let roll = Math.random() * totalWeight;
-
-    for (const tier of tiers) {
-
-        roll -= tier.weight;
+        roll -= weight;
 
         if (roll < 0) {
 
-            return tier.icons[
-                Math.floor(
-                    Math.random() * tier.icons.length
-                )
+            const icons = QUICK_PURCHASE_ICONS.filter(
+                icon =>
+                    icon.rarity === rarity &&
+                    icon.defaultUnlocked === false
+            );
+
+            if (!icons.length) {
+                throw new Error("Reward tier unavailable.");
+            }
+
+            return icons[
+                Math.floor(Math.random() * icons.length)
             ];
 
         }
 
     }
 
-    return null;
+    throw new Error("Unable to draw reward.");
 
 }
 
@@ -24777,51 +24863,90 @@ function claimBuckUpGuestChestNow() {
 
         for (let i = 0; i < 2; i++) {
 
-            const icon = drawBuckUpGuestReward(
-                data.unlockedIcons
-            );
+            const icon = drawBuckUpGuestReward();
 
-            if (!icon) break;
+            const duplicate =
+                data.unlockedIcons.includes(icon.id);
 
-            data.unlockedIcons.push(icon.id);
-            data.unviewedIcons.push(icon.id);
+            const coinsAwarded = duplicate
+                ? BUCK_UP_DUPLICATE_COIN_VALUES[icon.rarity]
+                : 0;
 
-            rewards.push(icon.id);
+            if (duplicate) {
+
+                data.coinBalance += coinsAwarded;
+
+            } else {
+
+                data.unlockedIcons.push(icon.id);
+                data.unviewedIcons.push(icon.id);
+
+            }
+
+            rewards.push({
+                iconId: icon.id,
+                rarity: icon.rarity,
+                rewardType: duplicate ? "coins" : "icon",
+                coinsAwarded
+            });
 
         }
 
-        if (rewards.length) {
+        if (!Number.isSafeInteger(data.coinBalance)) {
+            throw new Error("Invalid coin balance.");
+        }
 
-            data.lastClaimDay = rewardDay;
-            data.lastRewardIds = rewards;
+        data.lastClaimDay = rewardDay;
 
-            localStorage.setItem(
-                BUCK_UP_GUEST_REWARD_KEY,
-                JSON.stringify(data)
-            );
+        data.lastRewardIds = rewards
+            .filter(reward => reward.rewardType === "icon")
+            .map(reward => reward.iconId);
 
-            newlyClaimed = true;
+        data.lastRewardResults = {
+            rewardDay,
+            rewards
+        };
+
+        localStorage.setItem(
+            BUCK_UP_GUEST_REWARD_KEY,
+            JSON.stringify(data)
+        );
+
+        newlyClaimed = true;
+
+    }
+
+    let rewards = [];
+
+    if (data.lastClaimDay === rewardDay) {
+
+        if (
+            data.lastRewardResults?.rewardDay === rewardDay &&
+            Array.isArray(data.lastRewardResults.rewards)
+        ) {
+
+            rewards = data.lastRewardResults.rewards;
+
+        } else {
+
+            rewards = data.lastRewardIds.map(iconId => {
+
+                const icon = QUICK_PURCHASE_ICONS.find(
+                    entry => entry.id === iconId
+                );
+
+                return {
+                    iconId,
+                    rarity: icon?.rarity,
+                    rewardType: "icon",
+                    coinsAwarded: 0
+                };
+
+            });
 
         }
 
     }
-
-    const rewards = (
-        data.lastClaimDay === rewardDay
-            ? data.lastRewardIds
-            : []
-    ).map(iconId => {
-
-        const icon = QUICK_PURCHASE_ICONS.find(
-            entry => entry.id === iconId
-        );
-
-        return {
-            iconId,
-            rarity: icon?.rarity
-        };
-
-    });
 
     return {
         newlyClaimed,
@@ -24843,6 +24968,347 @@ async function claimBuckUpGuestChest() {
     }
 
     return claimBuckUpGuestChestNow();
+
+}
+
+function createBuckUpCoinImage() {
+
+    const image = document.createElement("img");
+
+    image.src = "assets/icons/currency/bu-coin.png";
+    image.className = "buCoinIcon";
+    image.alt = "";
+    image.draggable = false;
+
+    return image;
+
+}
+
+function renderBuckUpCoinAmount(element, amount) {
+
+    const value = document.createElement("span");
+
+    value.textContent = Number.isSafeInteger(amount)
+        ? amount.toLocaleString()
+        : "—";
+
+    element.classList.add("buCoinAmount");
+
+    element.replaceChildren(
+        createBuckUpCoinImage(),
+        value
+    );
+
+}
+
+function buyBuckUpLibraryIcon(iconId) {
+
+    if (
+        buckUpRewardClaimInProgress ||
+        buckUpRewardStatusLoading ||
+        buckUpRewardViewInProgress ||
+        document.body.inert
+    ) return;
+
+    const icon = QUICK_PURCHASE_ICONS.find(
+        entry => entry.id === iconId
+    );
+
+    if (!icon || isQuickPurchaseIconUnlocked(iconId)) {
+        return;
+    }
+
+    const price = BUCK_UP_ICON_PRICES[icon.rarity];
+    const balance = buckUpRewardState?.coinBalance;
+
+    if (!Number.isSafeInteger(price) || price <= 0) {
+        return;
+    }
+
+    const dialog =
+        document.getElementById("iconPurchaseDialog");
+
+    const confirmButton =
+        document.getElementById("iconPurchaseConfirm");
+
+    const cancelButton =
+        document.getElementById("iconPurchaseCancel");
+
+    dialog.dataset.iconId = iconId;
+    dialog.dataset.rarity = icon.rarity;
+
+    dialog.classList.remove("purchaseSucceeded");
+
+    document.getElementById(
+        "iconPurchaseTitle"
+    ).textContent = "Unlock Icon";
+
+    renderQuickPurchaseIcon(
+        document.getElementById("iconPurchaseArtwork"),
+        iconId
+    );
+
+    document.getElementById(
+        "iconPurchaseName"
+    ).textContent = icon.name;
+
+    const rarityLabel =
+        document.getElementById("iconPurchaseRarity");
+
+    rarityLabel.textContent = icon.rarity;
+
+    rarityLabel.style.color =
+        REWARD_RARITY_DETAILS[icon.rarity]?.colour;
+
+    renderBuckUpCoinAmount(
+    document.getElementById("iconPurchasePrice"),
+    price
+);
+
+    const affordable =
+        Number.isSafeInteger(balance) && balance >= price;
+
+    renderBuckUpCoinAmount(
+    document.getElementById("iconPurchaseRemaining"),
+    affordable ? balance - price : null
+);
+
+    document.getElementById(
+        "iconPurchaseMessage"
+    ).textContent = !Number.isSafeInteger(balance)
+        ? "BU Coin balance unavailable."
+        : affordable
+            ? ""
+            : `You need ${(price - balance).toLocaleString()} more BU Coins.`;
+
+    confirmButton.hidden = false;
+    confirmButton.disabled = !affordable;
+    confirmButton.textContent = "Unlock Icon";
+
+    cancelButton.disabled = false;
+    cancelButton.textContent = "Cancel";
+
+    if (!dialog.open) {
+        dialog.showModal();
+    }
+
+}
+
+async function confirmBuckUpIconPurchase() {
+
+    const dialog =
+        document.getElementById("iconPurchaseDialog");
+
+    const confirmButton =
+        document.getElementById("iconPurchaseConfirm");
+
+    const cancelButton =
+        document.getElementById("iconPurchaseCancel");
+
+    const message =
+        document.getElementById("iconPurchaseMessage");
+
+    if (
+        !dialog.open ||
+        confirmButton.disabled ||
+        buckUpRewardClaimInProgress ||
+        buckUpRewardStatusLoading ||
+        buckUpRewardViewInProgress ||
+        document.body.inert
+    ) return;
+
+    const iconId = dialog.dataset.iconId;
+
+    buckUpRewardClaimInProgress = true;
+
+    confirmButton.disabled = true;
+    cancelButton.disabled = true;
+
+    confirmButton.textContent = "Unlocking...";
+
+    try {
+
+        let result;
+
+        if (buckUpStartupUserId === null) {
+
+            result = await buyBuckUpGuestIcon(iconId);
+
+        } else {
+
+            const { data, error } =
+                await buckUpSupabase.rpc(
+                    "buck_up_buy_icon",
+                    {
+                        p_icon_id: iconId,
+                        p_time_zone: getBuckUpRewardTimeZone()
+                    }
+                );
+
+            if (error) throw error;
+
+            result = data;
+
+        }
+
+        if (
+            buckUpObservedUserId !== undefined &&
+            buckUpObservedUserId !== buckUpStartupUserId
+        ) return;
+
+        if (
+            !Array.isArray(result?.status?.unlockedIcons) ||
+            !Number.isSafeInteger(result?.status?.coinBalance)
+        ) {
+            throw new Error("Invalid purchase response.");
+        }
+
+        buckUpRewardState = result.status;
+
+        renderIconLibrary();
+
+        if (result.purchased) {
+
+            dialog.classList.add("purchaseSucceeded");
+
+            document.getElementById(
+                "iconPurchaseTitle"
+            ).textContent = "Icon Unlocked!";
+
+            renderBuckUpCoinAmount(
+    document.getElementById("iconPurchaseRemaining"),
+    result.status.coinBalance
+);
+
+            message.textContent =
+                "Added to your collection!";
+
+            confirmButton.hidden = true;
+            cancelButton.textContent = "Continue";
+
+        } else {
+
+            message.textContent =
+                result.reason === "insufficient_coins"
+                    ? "Not enough BU Coins."
+                    : result.reason === "already_unlocked"
+                        ? "You already own this icon."
+                        : "Icon purchase unavailable.";
+
+            confirmButton.textContent = "Unlock Icon";
+
+        }
+
+    } catch (error) {
+
+        console.warn("Icon purchase failed:", error);
+
+        message.textContent =
+            "Unable to confirm purchase. Please refresh.";
+
+        confirmButton.textContent = "Unlock Icon";
+
+    } finally {
+
+        buckUpRewardClaimInProgress = false;
+
+        cancelButton.disabled = false;
+
+        updateBuckUpChestDisplay();
+
+    }
+
+}
+
+document.getElementById(
+    "iconPurchaseConfirm"
+).addEventListener("click", confirmBuckUpIconPurchase);
+
+document.getElementById(
+    "iconPurchaseCancel"
+).addEventListener("click", () => {
+
+    document.getElementById(
+        "iconPurchaseDialog"
+    ).close();
+
+});
+
+document.getElementById(
+    "iconPurchaseDialog"
+).addEventListener("cancel", event => {
+
+    if (buckUpRewardClaimInProgress) {
+        event.preventDefault();
+    }
+
+});
+
+function buyBuckUpGuestIconNow(iconId) {
+
+    const data = readBuckUpGuestRewards();
+
+    const icon = QUICK_PURCHASE_ICONS.find(
+        entry =>
+            entry.id === iconId &&
+            entry.defaultUnlocked === false
+    );
+
+    const fail = reason => ({
+        purchased: false,
+        reason,
+        status: getBuckUpGuestRewardStatus()
+    });
+
+    if (!icon) {
+        return fail("unavailable");
+    }
+
+    if (data.unlockedIcons.includes(iconId)) {
+        return fail("already_unlocked");
+    }
+
+    const price = BUCK_UP_ICON_PRICES[icon.rarity];
+
+    if (!Number.isSafeInteger(price) || price <= 0) {
+        return fail("unavailable");
+    }
+
+    if (data.coinBalance < price) {
+        return fail("insufficient_coins");
+    }
+
+    data.coinBalance -= price;
+
+    data.unlockedIcons.push(iconId);
+
+    localStorage.setItem(
+        BUCK_UP_GUEST_REWARD_KEY,
+        JSON.stringify(data)
+    );
+
+    return {
+        purchased: true,
+        iconId,
+        price,
+        status: getBuckUpGuestRewardStatus()
+    };
+
+}
+
+
+async function buyBuckUpGuestIcon(iconId) {
+
+    if (navigator.locks?.request) {
+
+        return navigator.locks.request(
+            BUCK_UP_GUEST_REWARD_KEY,
+            () => buyBuckUpGuestIconNow(iconId)
+        );
+
+    }
+
+    return buyBuckUpGuestIconNow(iconId);
 
 }
 
@@ -24876,7 +25342,7 @@ async function claimBuckUpDailyChest() {
 
             const { data, error } =
                 await buckUpSupabase.rpc(
-                    "buck_up_claim_daily_chest",
+                    "buck_up_claim_daily_chest_v2",
                     {
                         p_time_zone:
                             getBuckUpRewardTimeZone()
@@ -25076,21 +25542,34 @@ async function revealDailyRewardIcons(rewards) {
 
         artwork.className = "dailyRewardArtwork";
 
-        renderQuickPurchaseIcon(
-            artwork, reward.iconId
-        );
+        const isCoinReward =
+    reward.rewardType === "coins";
 
-        const name = document.createElement("strong");
+if (isCoinReward) {
 
-        name.textContent =
-            icon?.name || reward.iconId;
+    artwork.appendChild(createBuckUpCoinImage());
+
+} else {
+
+    renderQuickPurchaseIcon(
+        artwork, reward.iconId
+    );
+
+}
+
+const name = document.createElement("strong");
+
+name.textContent = isCoinReward
+    ? `+${reward.coinsAwarded.toLocaleString()} BU`
+    : icon?.name || reward.iconId;
 
         const label = document.createElement("div");
 
         label.className = "dailyRewardRarity";
 
         label.textContent =
-            reward.rarity.toUpperCase();
+    reward.rarity.toUpperCase() +
+    (isCoinReward ? " DUPLICATE" : "");
 
         card.append(artwork, name, label);
 
@@ -25122,7 +25601,11 @@ async function revealDailyRewardIcons(rewards) {
         "dailyRewardMessage"
     ).textContent =
         preview
-            ? "Preview only — no rewards claimed."
+    ? "Preview only — no rewards claimed."
+    : rewards.every(reward => reward.rewardType === "coins")
+        ? "BU Coins earned!"
+        : rewards.some(reward => reward.rewardType === "coins")
+            ? "New icon and BU Coins earned!"
             : "New icons unlocked!";
 
     document.getElementById(

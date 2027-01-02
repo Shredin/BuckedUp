@@ -9513,3 +9513,200 @@ body.globalMenuOpen {
     transform: scale(0.95);
 
 }
+
+#globalCoinBalance {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: calc(76px + env(safe-area-inset-right, 0px));
+
+    width: auto;
+    height: 60px;
+
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+
+    color: var(--theme-financial-gold);
+    font-weight: 700;
+    z-index: 1000;
+}
+
+#globalCoinBalance .buCoinIcon {
+    width: 24px;
+    height: 24px;
+}
+
+#globalCoinAmount {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.iconLibraryPrice {
+    color: var(--theme-financial-gold);
+    font-size: 11px;
+    font-weight: bold;
+    margin-top: 6px;
+    white-space: nowrap;
+}
+
+.iconLibraryPrice.unaffordable {
+    opacity: 0.5;
+}
+
+.iconLibraryItem.purchasableIcon {
+    cursor: pointer;
+}
+
+#iconPurchaseDialog {
+    width: min(340px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: 24px;
+    border: 1px solid var(--theme-border);
+    border-radius: 24px;
+    background: var(--theme-surface);
+    color: var(--theme-text);
+    text-align: center;
+    box-shadow: 0 12px 40px var(--theme-shadow);
+}
+
+#iconPurchaseDialog::backdrop {
+    background: var(--theme-overlay);
+}
+
+#iconPurchaseArtwork {
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    margin: 20px auto 10px;
+    font-size: 64px;
+}
+
+#iconPurchaseArtwork .quickPurchaseAssetIcon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+#iconPurchaseName {
+    margin: 8px 0;
+}
+
+#iconPurchaseRarity {
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.iconPurchaseDetails {
+    margin: 24px 0;
+}
+
+.iconPurchaseDetails > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--theme-divider);
+    font-size: 14px;
+}
+
+#iconPurchasePrice {
+    color: var(--theme-financial-gold);
+}
+
+#iconPurchaseConfirm,
+#iconPurchaseCancel {
+    width: 100%;
+    padding: 15px;
+    margin-top: 8px;
+    font-size: 16px;
+}
+
+#iconPurchaseConfirm {
+    background: #15803d;
+    color: white;
+}
+
+#iconPurchaseConfirm:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#iconPurchaseCancel {
+    background: var(--theme-surface-raised);
+    color: var(--theme-text);
+}
+
+#iconPurchaseMessage:empty {
+    display: none;
+}
+
+.buCoinIcon {
+    width: 1.35em;
+    height: 1.35em;
+    object-fit: contain;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+.buCoinAmount {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.dailyRewardArtwork .buCoinIcon {
+    width: 100%;
+    height: 100%;
+}
+
+#iconPurchaseDialog[data-rarity="uncommon"] {
+    --unlock-glow: #22c55e;
+}
+
+#iconPurchaseDialog[data-rarity="rare"] {
+    --unlock-glow: #4285f4;
+}
+
+#iconPurchaseDialog[data-rarity="epic"] {
+    --unlock-glow: #a855f7;
+}
+
+#iconPurchaseDialog[data-rarity="legendary"] {
+    --unlock-glow: #ffd700;
+}
+
+#iconPurchaseDialog.purchaseSucceeded #iconPurchaseArtwork {
+    animation: iconUnlockCelebration 0.9s ease-out both;
+}
+
+@keyframes iconUnlockCelebration {
+    0% {
+        transform: scale(0.9);
+        filter: drop-shadow(0 0 0 transparent);
+    }
+
+    45% {
+        transform: scale(1.15);
+        filter: drop-shadow(0 0 24px var(--unlock-glow));
+    }
+
+    100% {
+        transform: scale(1);
+        filter: drop-shadow(0 0 8px var(--unlock-glow));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #iconPurchaseDialog.purchaseSucceeded #iconPurchaseArtwork {
+        animation: none;
+        filter: drop-shadow(0 0 8px var(--unlock-glow));
+    }
+}

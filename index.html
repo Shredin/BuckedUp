@@ -25,7 +25,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buck Up</title>
-    <link rel="stylesheet" href="style.css?v=32">
+    <link rel="stylesheet" href="style.css?v=33">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -79,6 +79,19 @@ aria-controls="globalMenuPanel"
         draggable="false">
 
 </button>
+
+<div id="globalCoinBalance"
+     role="status"
+     aria-label="BU Coin balance">
+
+    <img
+    class="buCoinIcon"
+    src="assets/icons/currency/bu-coin.png"
+    alt=""
+    draggable="false">
+    <span id="globalCoinAmount">—</span>
+
+</div>
 
 <!-- Global Menu Overlay -->
 
@@ -294,6 +307,7 @@ Hold: Record</span>
 
     <!-- Icon Library -->
 
+
 <button
     id="homeLibraryButton"
     class="homeNavigationButton"
@@ -360,6 +374,7 @@ Hold: Record</span>
 <!-- ICON LIBRARY SCREEN -->
 
 <section id="iconLibraryScreen" class="screen">
+
 
     <h1>Icon Library</h1>
 
@@ -3089,7 +3104,7 @@ Hold: Record</span>
 
 <script src="Sortable.min.js"></script>
 
-<script defer src="account-startup.js?v=32"></script>
+<script defer src="account-startup.js?v=33"></script>
 
 <!-- Quick Purchase Radial Wheel -->
 
@@ -3200,6 +3215,43 @@ Hold: Record</span>
         </button>
 
     </div>
+
+</dialog>
+
+<dialog id="iconPurchaseDialog"
+        aria-labelledby="iconPurchaseTitle">
+
+    <h2 id="iconPurchaseTitle">Unlock Icon</h2>
+
+    <div id="iconPurchaseArtwork" class="animatedIcon"></div>
+
+    <h3 id="iconPurchaseName"></h3>
+
+    <div id="iconPurchaseRarity"></div>
+
+    <div class="iconPurchaseDetails">
+
+        <div>
+            <span>Price</span>
+            <strong id="iconPurchasePrice"></strong>
+        </div>
+
+        <div>
+            <span>Remaining balance</span>
+            <strong id="iconPurchaseRemaining"></strong>
+        </div>
+
+    </div>
+
+    <p id="iconPurchaseMessage" role="status"></p>
+
+    <button id="iconPurchaseConfirm" type="button">
+        Unlock Icon
+    </button>
+
+    <button id="iconPurchaseCancel" type="button">
+        Cancel
+    </button>
 
 </dialog>
 
