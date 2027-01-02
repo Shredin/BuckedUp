@@ -109,7 +109,7 @@ async function startBuckUp() {
         const buckUpMainScript =
             document.createElement("script");
 
-        buckUpMainScript.src = "script.js?v=33";
+        buckUpMainScript.src = "script.js?v=34";
 
         buckUpMainScript.onerror = () => {
             alert("Unable to load Buck Up. Please refresh.");

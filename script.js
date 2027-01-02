@@ -4004,6 +4004,56 @@ function updateAllowanceForm() {
 
 }
 
+function showAllowanceAgreement(
+    categoryName,
+    regularAllowance,
+    currentMonthAllowance,
+    isFirstSetup
+) {
+
+    const dialog = document.getElementById(
+        "allowanceAgreementDialog"
+    );
+
+    if (!dialog || dialog.open) return;
+
+    document.getElementById(
+        "allowanceAgreementTitle"
+    ).textContent = isFirstSetup
+        ? "Allowance Set"
+        : "Allowance Updated";
+
+    document.getElementById(
+        "allowanceAgreementCategory"
+    ).textContent = categoryName;
+
+    document.getElementById(
+        "allowanceAgreementAmount"
+    ).textContent = formatCurrency(regularAllowance);
+
+    const timing = document.getElementById(
+        "allowanceAgreementTiming"
+    );
+
+    const details = getAllowanceMonthDetails(
+        getAppDate()
+    );
+
+    timing.hidden =
+        currentMonthAllowance === regularAllowance;
+
+    timing.textContent =
+        `${details.currentMonthName}: ` +
+        (currentMonthAllowance === null
+            ? "Not set"
+            : formatCurrency(currentMonthAllowance)) +
+        ` · ${details.nextMonthName} onward: ` +
+        formatCurrency(regularAllowance);
+
+    dialog.showModal();
+
+}
+
 function saveAllowanceChanges() {
 
     const category = getSelectedDailyCategory();
@@ -4025,6 +4075,12 @@ function saveAllowanceChanges() {
 
 
     const currentMonth = getLocalMonthKey();
+
+    const previousRegularAllowance =
+    category.monthlyAllowance;
+
+const previousCurrentMonthAllowance =
+    getApplicableDailyAllowance(category.id, currentMonth);
 
 
     // Store the regular recurring allowance
@@ -4063,6 +4119,20 @@ function saveAllowanceChanges() {
     renderDailyCategories();
 
     closeAllowanceScreen();
+
+    if (
+    previousRegularAllowance !== allowanceData.regularAllowance ||
+    previousCurrentMonthAllowance !== allowanceData.currentMonthAllowance
+) {
+
+    showAllowanceAgreement(
+        category.name,
+        allowanceData.regularAllowance,
+        allowanceData.currentMonthAllowance,
+        previousRegularAllowance === null
+    );
+
+}
 
 }
 
@@ -12826,6 +12896,12 @@ if (otpAllowanceMonthChangePending) {
 
     const currentMonth = getLocalMonthKey();
 
+    const previousRegularAllowance =
+    getOTPRegularAllowance();
+
+const previousCurrentMonthAllowance =
+    getOTPMonthlyAllowance(currentMonth);
+
     const isFirstSetup =
         getOTPRegularAllowance() === null;
 
@@ -12883,6 +12959,23 @@ if (isFirstSetup) {
 } else {
 
     returnToOTPPurchaseScreen();
+
+}
+
+const currentMonthAllowance =
+    getOTPMonthlyAllowance(currentMonth);
+
+if (
+    previousRegularAllowance !== newAllowance ||
+    previousCurrentMonthAllowance !== currentMonthAllowance
+) {
+
+    showAllowanceAgreement(
+        "One Time Purchase",
+        newAllowance,
+        currentMonthAllowance,
+        isFirstSetup
+    );
 
 }
 

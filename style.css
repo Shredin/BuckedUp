@@ -7358,10 +7358,24 @@ body.globalMenuOpen {
 
 #homeScreen .homeNavigationButton:not(#quickPurchaseButton) img,
 #homeScreen .coffeeIconWrapper,
-#homeScreen .yearlyIconWrapper {
+#homeScreen .yearlyIconWrapper,
+#homeScreen .libraryIconWrapper,
+#homeScreen .rewardChestIconWrapper {
+    max-width: 90px;
+}
 
-    max-width: 102px;
+/* Bring the top and bottom pairs closer together */
 
+#homeScreen .homeNavigationGrid > button:nth-of-type(1),
+#homeScreen #homeLibraryButton {
+    width: calc(100% - 28px);
+    justify-self: end;
+}
+
+#homeScreen .homeNavigationGrid > button:nth-of-type(2),
+#homeScreen #homeRewardChestButton {
+    width: calc(100% - 28px);
+    justify-self: start;
 }
 
 /* Navigation Labels */
@@ -9708,5 +9722,122 @@ body.globalMenuOpen {
     #iconPurchaseDialog.purchaseSucceeded #iconPurchaseArtwork {
         animation: none;
         filter: drop-shadow(0 0 8px var(--unlock-glow));
+    }
+}
+
+#allowanceAgreementDialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: min(92vw, 400px);
+    max-height: calc(100dvh - 32px);
+    padding: 20px;
+    background: transparent;
+    border: none;
+    color: white;
+    text-align: center;
+    overflow-x: hidden;
+}
+
+#allowanceAgreementDialog::backdrop {
+    background: rgba(0, 0, 0, 0.88);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.allowanceAgreementScene {
+    display: grid;
+    place-items: center;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    margin: 0 auto;
+}
+
+.allowanceHandshake {
+    position: relative;
+    width: 100%;
+    object-fit: contain;
+    z-index: 1;
+}
+
+#allowanceAgreementDialog[open] .allowanceHandshake {
+    animation: allowanceHandshakeShake 1.3s ease-in-out both;
+}
+
+@keyframes allowanceHandshakeShake {
+    0% {
+        opacity: 0;
+        transform: scale(0.65);
+    }
+
+    25% {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+    40% {
+        transform: translateY(-12px) rotate(-3deg);
+    }
+
+    55% {
+        transform: translateY(8px) rotate(3deg);
+    }
+
+    70% {
+        transform: translateY(-10px) rotate(-2deg);
+    }
+
+    85% {
+        transform: translateY(5px);
+    }
+
+    100% {
+        transform: translateY(0);
+    }
+}
+
+.allowanceAgreementFlash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle,
+        rgba(74, 222, 128, 0.7),
+        transparent 65%
+    );
+    opacity: 0;
+    pointer-events: none;
+}
+
+#allowanceAgreementDialog[open] .allowanceAgreementFlash {
+    animation: allowanceFlash 0.8s ease-out 0.6s both;
+}
+
+@keyframes allowanceFlash {
+    0% { opacity: 0; transform: scale(0.5); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.3); }
+}
+
+#allowanceAgreementAmount {
+    font-size: 36px;
+    font-weight: bold;
+    color: #4ade80;
+}
+
+#allowanceAgreementDialog p {
+    color: #dddddd;
+}
+
+#allowanceAgreementContinue {
+    background: var(--theme-brand);
+    color: white;
+    padding: 14px 40px;
+    font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #allowanceAgreementDialog .animatedIcon {
+        animation: none !important;
     }
 }

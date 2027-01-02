@@ -25,7 +25,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buck Up</title>
-    <link rel="stylesheet" href="style.css?v=33">
+    <link rel="stylesheet" href="style.css?v=34">
     <link rel="manifest" href="manifest.json">
 
 <meta name="theme-color" content="#121212">
@@ -3104,7 +3104,7 @@ Hold: Record</span>
 
 <script src="Sortable.min.js"></script>
 
-<script defer src="account-startup.js?v=33"></script>
+<script defer src="account-startup.js?v=34"></script>
 
 <!-- Quick Purchase Radial Wheel -->
 
@@ -3251,6 +3251,41 @@ Hold: Record</span>
 
     <button id="iconPurchaseCancel" type="button">
         Cancel
+    </button>
+
+</dialog>
+
+<dialog id="allowanceAgreementDialog"
+        aria-labelledby="allowanceAgreementTitle">
+
+    <h2 id="allowanceAgreementTitle">Allowance Set</h2>
+
+    <div class="allowanceAgreementScene">
+
+        <div class="allowanceAgreementFlash animatedIcon"></div>
+
+        <img
+            class="allowanceHandshake animatedIcon"
+            src="assets/icons/allowance/handshake.png"
+            alt="Handshake"
+            draggable="false">
+
+    </div>
+
+    <p id="allowanceAgreementCategory"></p>
+
+    <div id="allowanceAgreementAmount"></div>
+
+    <p>Monthly allowance</p>
+
+    <p id="allowanceAgreementTiming" hidden></p>
+
+    <button
+        id="allowanceAgreementContinue"
+        onclick="this.closest('dialog').close()">
+
+        Continue
+
     </button>
 
 </dialog>
