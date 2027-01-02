@@ -8745,9 +8745,17 @@ body.globalMenuOpen {
     border-color: #eab308;
 }
 
-.quickPurchaseIconChoice {
-    -webkit-touch-callout: none;
+.quickPurchaseIconChoice,
+.quickPurchaseIconChoice *,
+#quickPurchaseVariantOverlay,
+#quickPurchaseVariantOverlay * {
+    -webkit-user-select: none;
     user-select: none;
+    -webkit-touch-callout: none;
+}
+
+#quickPurchaseVariantOverlay {
+    touch-action: none;
 }
 
 .quickPurchaseIconChoice.unavailableBaseIcon > span:not(.quickPurchaseFamilyBadge),
