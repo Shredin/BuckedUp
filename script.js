@@ -18844,6 +18844,16 @@ if (variants.length > 0) {
         let holdTimer = null;
 let longPressed = false;
 
+button.addEventListener("touchmove", event => {
+
+    if (longPressed && event.cancelable) {
+
+        event.preventDefault();
+
+    }
+
+}, { passive: false });
+
 button.addEventListener("pointerdown", event => {
 
     if (!variants.length || !event.isPrimary || event.button !== 0) return;
